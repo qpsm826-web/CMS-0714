@@ -1,0 +1,71 @@
+<div class="app-shell" [class.app-shell--collapsed]="collapsed()">
+  <aside class="sidebar">
+    <div class="sidebar__brand">
+      <span class="sidebar__logo" aria-hidden="true">{{ title() }}</span>
+      <span class="sidebar__brand-text">{{ title() }}</span>
+      <button
+        type="button"
+        class="sidebar__toggle"
+        [attr.aria-label]="collapsed() ? '展開側邊選單' : '收合側邊選單'"
+        (click)="toggleSidebar()"
+      >
+        <i class="pi" [class.pi-angle-left]="!collapsed()" [class.pi-angle-right]="collapsed()"></i>
+      </button>
+    </div>
+
+    <nav class="sidebar__nav">
+      <div class="sidebar__caption">管理選單</div>
+
+      @for (group of navGroups(); track group.label) {
+        <div class="nav-group">
+          <button
+            type="button"
+            class="nav-group__header"
+            pRipple
+            [attr.aria-expanded]="isExpanded(group)"
+            (click)="toggleGroup(group)"
+          >
+            <i class="nav-group__icon" [class]="group.icon"></i>
+            <span class="nav-group__label">{{ group.label }}</span>
+            <i
+              class="nav-group__chevron pi pi-angle-down"
+              [class.nav-group__chevron--expanded]="isExpanded(group)"
+            ></i>
+          </button>
+
+          @if (isExpanded(group) && group.items.length) {
+            <ul class="nav-group__items">
+              @for (item of group.items; track item.label) {
+                <li>
+                  @if (item.route) {
+                    <a
+                      class="nav-item"
+                      pRipple
+                      [routerLink]="item.route"
+                      routerLinkActive="nav-item--active"
+                    >
+                      <i class="nav-item__icon" [class]="item.icon"></i>
+                      <span class="nav-item__label">{{ item.label }}</span>
+                    </a>
+                  } @else {
+                    <span class="nav-item nav-item--disabled" aria-disabled="true">
+                      <i class="nav-item__icon" [class]="item.icon"></i>
+                      <span class="nav-item__label">{{ item.label }}</span>
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </nav>
+  </aside>
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>
+
+<p-toast position="top-right" />
+<p-confirmDialog />

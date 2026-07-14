@@ -1,0 +1,59 @@
+<div class="page-card page-header">
+  <h1 class="page-header__title">檢視角色</h1>
+
+  <div class="page-header__actions">
+    <p-button
+      label="返回"
+      icon="pi pi-arrow-left"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="back()"
+    />
+    <p-button label="編輯" icon="pi pi-pencil" (onClick)="edit()" data-testid="edit-button" />
+  </div>
+</div>
+
+@if (role(); as r) {
+  <div class="page-card section-card">
+    <h2 class="section-card__title">角色資料</h2>
+
+    <div class="detail-grid">
+      <div class="field">
+        <span class="field__label">主代碼</span>
+        <span class="field__value">{{ r.pkid }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">角色代碼</span>
+        <span class="field__value" data-testid="detail-roleid">{{ r.roleId }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">角色名稱</span>
+        <span class="field__value">{{ r.roleName }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">權限等級</span>
+        <span class="field__value">{{ r.permissionLevel }}</span>
+      </div>
+      <div class="field detail-grid__wide">
+        <span class="field__label">描述</span>
+        <span class="field__value">{{ r.description || '—' }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">使用者（{{ r.userCount }}）</h2>
+
+    @if (r.users.length) {
+      <div class="chip-list">
+        @for (user of r.users; track user.userId) {
+          <p-chip [label]="user.label" />
+        }
+      </div>
+    } @else {
+      <span class="field__value">尚未指派使用者。</span>
+    }
+  </div>
+} @else if (loading()) {
+  <div class="page-card section-card">載入中…</div>
+}

@@ -1,0 +1,14 @@
+.field__hint {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--cms-muted);
+  font-size: 0.75rem;
+}
+
+/* Let selected-user chips wrap instead of overflowing the control. */
+:host ::ng-deep .p-multiselect-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  white-space: normal;
+}

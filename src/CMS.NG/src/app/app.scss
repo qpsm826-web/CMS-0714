@@ -1,0 +1,232 @@
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--cms-page-bg);
+}
+
+/* ---------- Sidebar ---------- */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: 17rem;
+  background: var(--cms-sidebar-bg);
+  border-right: 1px solid var(--cms-sidebar-border);
+  color: var(--cms-sidebar-fg);
+  transition: width 0.2s ease;
+  overflow-x: hidden;
+}
+
+.app-shell--collapsed .sidebar {
+  width: 4.5rem;
+}
+
+.sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  height: 4rem;
+  padding: 0 0.75rem 0 1rem;
+  border-bottom: 1px solid var(--cms-sidebar-border);
+}
+
+.sidebar__logo {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--p-primary-400), var(--p-primary-600));
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sidebar__brand-text {
+  flex: 1 1 auto;
+  color: var(--cms-heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sidebar__toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cms-sidebar-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    background: var(--cms-sidebar-hover);
+    color: var(--cms-sidebar-fg);
+  }
+}
+
+.sidebar__nav {
+  flex: 1 1 auto;
+  padding: 1rem 0.75rem 1.5rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Avalon's signature uppercase section caption above the menu. */
+.sidebar__caption {
+  margin: 0 0 0.5rem;
+  padding: 0 0.75rem;
+  color: var(--cms-sidebar-caption);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nav-group + .nav-group {
+  margin-top: 0.125rem;
+}
+
+/* Rounded, full-width rows — the shared shape of every Avalon menu link. */
+.nav-group__header,
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  border-radius: var(--cms-sidebar-radius);
+  background: transparent;
+  color: var(--cms-sidebar-fg);
+  font-family: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    background: var(--cms-sidebar-hover);
+  }
+}
+
+.nav-group__icon,
+.nav-item__icon {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  color: var(--cms-sidebar-muted);
+  font-size: 1rem;
+  text-align: center;
+  transition: color 0.15s;
+}
+
+.nav-group__header:hover .nav-group__icon,
+.nav-item:hover .nav-item__icon {
+  color: var(--cms-sidebar-fg);
+}
+
+.nav-group__label,
+.nav-item__label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-group__chevron {
+  flex: 0 0 auto;
+  color: var(--cms-sidebar-caption);
+  font-size: 0.75rem;
+  transition: transform 0.2s ease;
+}
+
+.nav-group__chevron--expanded {
+  transform: rotate(180deg);
+}
+
+/* Submenu: indented under its group, as in Avalon. */
+.nav-group__items {
+  margin: 0.125rem 0 0.25rem;
+  padding: 0 0 0 1.5rem;
+  list-style: none;
+}
+
+.nav-item--active {
+  background: var(--cms-sidebar-active-bg);
+  color: var(--cms-sidebar-active-fg);
+  font-weight: 600;
+
+  .nav-item__icon {
+    color: var(--cms-sidebar-active-fg);
+  }
+
+  &:hover {
+    background: var(--cms-sidebar-active-bg);
+  }
+}
+
+.nav-item--disabled {
+  color: var(--cms-sidebar-caption);
+  cursor: default;
+
+  &:hover {
+    background: transparent;
+
+    .nav-item__icon {
+      color: var(--cms-sidebar-muted);
+    }
+  }
+}
+
+/* Collapsed rail: icons only, centred. */
+.app-shell--collapsed {
+  .sidebar__caption,
+  .sidebar__brand-text,
+  .sidebar__logo,
+  .nav-group__label,
+  .nav-item__label,
+  .nav-group__chevron {
+    display: none;
+  }
+
+  /* The toggle stays — it is the only way back out of the rail. */
+  .sidebar__brand {
+    justify-content: center;
+    padding: 0 0.5rem;
+  }
+
+  .nav-group__header,
+  .nav-item {
+    justify-content: center;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .nav-group__items {
+    padding-left: 0;
+  }
+}
+
+/* ---------- Content ---------- */
+
+.content {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1.5rem;
+}
