@@ -1,0 +1,140 @@
+<div class="page-card page-header">
+  <h1 class="page-header__title">上稿作業 FeaturedPromoItem</h1>
+  <span class="page-header__subtitle">首頁精選活動排程（依訓練中心 × 週別）</span>
+</div>
+
+<div class="page-card board">
+  <!-- Training-center tabs -->
+  <div class="tabs" role="tablist">
+    @for (tc of trainingCenters(); track tc.pkid) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.tab--active]="activeTcPkid() === tc.pkid"
+        [attr.aria-selected]="activeTcPkid() === tc.pkid"
+        (click)="selectTrainingCenter(tc.pkid)"
+        [attr.data-testid]="'tc-tab-' + tc.pkid"
+      >
+        {{ tc.name }}
+      </button>
+    }
+  </div>
+
+  <!-- Week navigator -->
+  <div class="week-nav">
+    <p-button
+      icon="pi pi-angle-double-left"
+      label="上一週"
+      severity="secondary"
+      [text]="true"
+      (onClick)="prevWeek()"
+      data-testid="prev-week"
+    />
+    <span class="week-nav__label" data-testid="week-label">{{ weekRangeLabel() }}</span>
+    <p-button
+      icon="pi pi-angle-double-right"
+      iconPos="right"
+      label="下一週"
+      severity="secondary"
+      [text]="true"
+      (onClick)="nextWeek()"
+      data-testid="next-week"
+    />
+  </div>
+
+  <!-- Day × slot grid -->
+  @for (day of weekDays(); track day.iso) {
+    <div class="day">
+      <div class="day__header">{{ day.label }}</div>
+
+      @for (slot of slots; track slot) {
+        @if (isEditingCell(day.iso, slot)) {
+          <div class="slot slot--editing" [attr.data-testid]="'cell-' + day.iso + '-' + slot">
+            <span class="slot__no">{{ slot }}</span>
+            <app-featured-promo-item-form
+              [scheduleOn]="editing()!.scheduleOn"
+              [trainingCenterPkid]="activeTcPkid()!"
+              [slot]="editing()!.slot"
+              [item]="editing()!.item"
+              [seed]="editing()!.seed"
+              (saved)="onSaved()"
+              (cancelled)="onCancelled()"
+            />
+          </div>
+        } @else if (itemAt(day.iso, slot); as item) {
+          <div class="slot" [attr.data-testid]="'cell-' + day.iso + '-' + slot">
+            <span class="slot__no">{{ slot }}</span>
+            <div class="slot__actions">
+              <button
+                type="button"
+                class="link"
+                [disabled]="slot >= 3"
+                (click)="moveDown(item)"
+                pTooltip="下移時段"
+                aria-label="下移時段"
+              >
+                ＋
+              </button>
+              <button
+                type="button"
+                class="link"
+                [disabled]="slot <= 1"
+                (click)="moveUp(item)"
+                pTooltip="上移時段"
+                aria-label="上移時段"
+              >
+                －
+              </button>
+              <button type="button" class="link" (click)="startEdit(item)" data-testid="edit-link">
+                Edit
+              </button>
+              <button type="button" class="link" (click)="copy(item)" data-testid="copy-link">
+                Copy
+              </button>
+              <button
+                type="button"
+                class="link link--danger"
+                (click)="confirmDelete(item)"
+                data-testid="delete-link"
+              >
+                Delete
+              </button>
+            </div>
+            <div class="slot__cell">{{ item.promoCode }}</div>
+            <div class="slot__cell">{{ item.topic }}</div>
+            <div class="slot__cell">{{ item.description }}</div>
+          </div>
+        } @else {
+          <div class="slot slot--empty" [attr.data-testid]="'cell-' + day.iso + '-' + slot">
+            <span class="slot__no">{{ slot }}</span>
+            <div class="slot__actions">
+              <button type="button" class="link" disabled aria-label="下移時段">＋</button>
+              <button type="button" class="link" disabled aria-label="上移時段">－</button>
+              <button
+                type="button"
+                class="link"
+                (click)="startNew(day.iso, slot)"
+                data-testid="new-link"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="link"
+                [disabled]="!clipboard()"
+                (click)="startPaste(day.iso, slot)"
+                data-testid="paste-link"
+              >
+                Paste
+              </button>
+            </div>
+            <div class="slot__cell slot__cell--empty"></div>
+            <div class="slot__cell slot__cell--empty"></div>
+            <div class="slot__cell slot__cell--empty"></div>
+          </div>
+        }
+      }
+    </div>
+  }
+</div>

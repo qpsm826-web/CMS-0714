@@ -1,5 +1,5 @@
 <form [formGroup]="form" (ngSubmit)="save()">
-  <div class="page-card page-header">
+  <div class="page-card page-header form-toolbar" data-testid="form-toolbar">
     <h1 class="page-header__title">{{ isEdit() ? '編輯課程' : '新增課程' }}</h1>
 
     <div class="page-header__actions">
@@ -10,6 +10,7 @@
         severity="secondary"
         [outlined]="true"
         (onClick)="cancel()"
+        data-testid="cancel-button"
       />
       <p-button
         type="submit"
@@ -202,9 +203,7 @@
     </div>
 
     <div class="field">
-      <label class="field__label" for="hour">
-        時數 <span class="field__required">*</span>
-      </label>
+      <label class="field__label" for="hour"> 時數 <span class="field__required">*</span> </label>
       <p-inputnumber
         inputId="hour"
         styleClass="w-full"
@@ -266,22 +265,50 @@
 
     <div class="field">
       <label class="field__label" for="material">教材</label>
-      <textarea pTextarea id="material" class="w-full" formControlName="material" rows="3" maxlength="500"></textarea>
+      <textarea
+        pTextarea
+        id="material"
+        class="w-full"
+        formControlName="material"
+        rows="3"
+        maxlength="500"
+      ></textarea>
     </div>
 
     <div class="field">
       <label class="field__label" for="objective">課程目標</label>
-      <textarea pTextarea id="objective" class="w-full" formControlName="objective" rows="4" maxlength="4000"></textarea>
+      <textarea
+        pTextarea
+        id="objective"
+        class="w-full"
+        formControlName="objective"
+        rows="4"
+        maxlength="4000"
+      ></textarea>
     </div>
 
     <div class="field">
       <label class="field__label" for="target">適合對象</label>
-      <textarea pTextarea id="target" class="w-full" formControlName="target" rows="3" maxlength="500"></textarea>
+      <textarea
+        pTextarea
+        id="target"
+        class="w-full"
+        formControlName="target"
+        rows="3"
+        maxlength="500"
+      ></textarea>
     </div>
 
     <div class="field">
       <label class="field__label" for="prerequisites">先備知識</label>
-      <textarea pTextarea id="prerequisites" class="w-full" formControlName="prerequisites" rows="4" maxlength="4000"></textarea>
+      <textarea
+        pTextarea
+        id="prerequisites"
+        class="w-full"
+        formControlName="prerequisites"
+        rows="4"
+        maxlength="4000"
+      ></textarea>
     </div>
 
     <div class="field">
@@ -291,17 +318,37 @@
 
     <div class="field">
       <label class="field__label" for="towardCertOrExam">考證資訊</label>
-      <textarea pTextarea id="towardCertOrExam" class="w-full" formControlName="towardCertOrExam" rows="4"></textarea>
+      <textarea
+        pTextarea
+        id="towardCertOrExam"
+        class="w-full"
+        formControlName="towardCertOrExam"
+        rows="4"
+      ></textarea>
     </div>
 
     <div class="field">
       <label class="field__label" for="note">備註</label>
-      <textarea pTextarea id="note" class="w-full" formControlName="note" rows="3" maxlength="4000"></textarea>
+      <textarea
+        pTextarea
+        id="note"
+        class="w-full"
+        formControlName="note"
+        rows="3"
+        maxlength="4000"
+      ></textarea>
     </div>
 
     <div class="field">
       <label class="field__label" for="otherInfo">其他資訊</label>
-      <textarea pTextarea id="otherInfo" class="w-full" formControlName="otherInfo" rows="3" maxlength="4000"></textarea>
+      <textarea
+        pTextarea
+        id="otherInfo"
+        class="w-full"
+        formControlName="otherInfo"
+        rows="3"
+        maxlength="4000"
+      ></textarea>
     </div>
   </div>
 

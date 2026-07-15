@@ -87,4 +87,24 @@ public class LookupsController : ControllerBase
         var courses = await _repository.GetCoursesAsync();
         return Ok(courses);
     }
+
+    /// <summary>Slim TrainingCenter list — powers the FeaturedPromoItem board's training-center tabs.</summary>
+    [HttpGet("training-centers")]
+    [ProducesResponseType(typeof(IEnumerable<TrainingCenterLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<TrainingCenterLookup>>> GetTrainingCenters()
+    {
+        var trainingCenters = await _repository.GetTrainingCentersAsync();
+        return Ok(trainingCenters);
+    }
+
+    /// <summary>Resolve a PromoCode to its Promotion2 row — used by the promo board to set
+    /// Promotion_pkid from a typed code. 404 when the code is unknown.</summary>
+    [HttpGet("promotions/{promoCode}")]
+    [ProducesResponseType(typeof(PromotionLookup), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PromotionLookup>> GetPromotionByCode(string promoCode)
+    {
+        var promotion = await _repository.GetPromotionByCodeAsync(promoCode);
+        return promotion is null ? NotFound() : Ok(promotion);
+    }
 }

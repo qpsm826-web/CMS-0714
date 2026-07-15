@@ -9,14 +9,16 @@
       [outlined]="true"
       (onClick)="back()"
     />
-    <p-button
-      label="重設密碼"
-      icon="pi pi-key"
-      severity="warn"
-      [outlined]="true"
-      (onClick)="confirmResetPassword()"
-      data-testid="reset-password-button"
-    />
+    @if (isAdmin()) {
+      <p-button
+        label="重設密碼"
+        icon="pi pi-key"
+        severity="warn"
+        [outlined]="true"
+        (onClick)="confirmResetPassword()"
+        data-testid="reset-password-button"
+      />
+    }
     <p-button label="編輯" icon="pi pi-pencil" (onClick)="edit()" data-testid="edit-button" />
   </div>
 </div>

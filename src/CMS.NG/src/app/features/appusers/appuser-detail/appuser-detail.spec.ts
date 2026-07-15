@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -7,6 +8,7 @@ import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 
 import { AppUser } from '@core/models/app-user.model';
 import { AppUserService } from '@core/services/app-user.service';
+import { AuthService } from '@core/services/auth.service';
 import { AppUserDetail } from './appuser-detail';
 
 describe('AppUserDetail', () => {
@@ -16,6 +18,9 @@ describe('AppUserDetail', () => {
   let router: jasmine.SpyObj<Router>;
   let confirmationService: ConfirmationService;
   let messageService: MessageService;
+
+  // Real signal so the template's Admin-gated reset button reacts to the role.
+  const isAdmin = signal(true);
 
   const helen: AppUser = {
     pkid: 1,
@@ -31,6 +36,7 @@ describe('AppUserDetail', () => {
   };
 
   beforeEach(async () => {
+    isAdmin.set(true);
     service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById', 'resetPassword']);
     service.getById.and.returnValue(of(helen));
     service.resetPassword.and.returnValue(of(void 0));
@@ -41,6 +47,7 @@ describe('AppUserDetail', () => {
       providers: [
         provideNoopAnimations(),
         { provide: AppUserService, useValue: service },
+        { provide: AuthService, useValue: { isAdmin } },
         { provide: Router, useValue: router },
         ConfirmationService,
         MessageService,
@@ -88,6 +95,15 @@ describe('AppUserDetail', () => {
     expect(service.resetPassword).toHaveBeenCalledWith('helen');
     expect(service.getById).toHaveBeenCalledWith('helen');
     expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+  });
+
+  it('hides the reset-password button for a non-Admin', () => {
+    expect(fixture.nativeElement.querySelector('[data-testid="reset-password-button"]')).toBeTruthy();
+
+    isAdmin.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="reset-password-button"]')).toBeNull();
   });
 
   it('navigates to the edit page', () => {

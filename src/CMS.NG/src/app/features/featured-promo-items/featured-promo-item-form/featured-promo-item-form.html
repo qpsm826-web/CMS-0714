@@ -1,0 +1,57 @@
+<form class="promo-form" [formGroup]="form" (ngSubmit)="save()" data-testid="promo-form">
+  <div class="promo-form__field">
+    <label class="promo-form__label" for="promo-code">PromoCode：</label>
+    <input
+      pInputText
+      id="promo-code"
+      class="promo-form__input"
+      formControlName="promoCode"
+      autocomplete="off"
+      (blur)="lookupPromoCode()"
+      [class.promo-form__input--invalid]="isInvalid('promoCode')"
+      data-testid="promo-code-input"
+    />
+  </div>
+
+  <div class="promo-form__field">
+    <label class="promo-form__label" for="promo-topic">Topic：</label>
+    <input
+      pInputText
+      id="promo-topic"
+      class="promo-form__input"
+      formControlName="topic"
+      [class.promo-form__input--invalid]="isInvalid('topic')"
+      data-testid="promo-topic-input"
+    />
+  </div>
+
+  <div class="promo-form__field">
+    <label class="promo-form__label" for="promo-description">Description：</label>
+    <input
+      pInputText
+      id="promo-description"
+      class="promo-form__input"
+      formControlName="description"
+      [class.promo-form__input--invalid]="isInvalid('description')"
+      data-testid="promo-description-input"
+    />
+  </div>
+
+  <div class="promo-form__actions">
+    <p-button
+      type="submit"
+      label="Save"
+      [text]="true"
+      [loading]="saving()"
+      data-testid="promo-save"
+    />
+    <p-button
+      type="button"
+      label="Cancel"
+      severity="secondary"
+      [text]="true"
+      (onClick)="cancel()"
+      data-testid="promo-cancel"
+    />
+  </div>
+</form>

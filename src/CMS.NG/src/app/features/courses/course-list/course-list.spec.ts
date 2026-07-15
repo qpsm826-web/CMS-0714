@@ -1,11 +1,11 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 
-import { Course } from '@core/models/course.model';
+import { Course, CourseRequest } from '@core/models/course.model';
 import { CourseService } from '@core/services/course.service';
 import { LookupService } from '@core/services/lookup.service';
 import { CourseList } from './course-list';
@@ -88,12 +88,32 @@ describe('CourseList', () => {
     },
   ];
 
+  /** getById returns the full record (list rows omit the n-n lists the update must preserve). */
+  function fullCourse(pkid: number): Course {
+    const base = courses.find((c) => c.pkid === pkid)!;
+    return {
+      ...base,
+      certifications: [{ pkid: 5, title: 'MCSA', partnerPkid: 10 }],
+      jobCategories: [{ pkid: 7, description: 'IT 管理' }],
+    };
+  }
+
   beforeEach(async () => {
     sessionStorage.clear();
 
-    service = jasmine.createSpyObj<CourseService>('CourseService', ['query', 'delete']);
+    service = jasmine.createSpyObj<CourseService>('CourseService', [
+      'query',
+      'delete',
+      'getById',
+      'update',
+    ]);
     service.query.and.returnValue(of(courses));
     service.delete.and.returnValue(of(void 0));
+    service.getById.and.callFake((pkid: number) => of(fullCourse(pkid)));
+    service.update.and.callFake((request: CourseRequest) => {
+      const base = courses.find((c) => c.pkid === request.pkid)!;
+      return of({ ...base, ...request } as unknown as Course);
+    });
 
     lookupService = jasmine.createSpyObj<LookupService>('LookupService', [
       'getPartners',
@@ -245,5 +265,133 @@ describe('CourseList', () => {
 
     component['edit'](courses[0]);
     expect(router.navigate).toHaveBeenCalledWith(['/courses', 1, 'edit']);
+  });
+
+  describe('inline editing', () => {
+    it('enters edit mode on double-click but not on single click', () => {
+      const cell = fixture.nativeElement.querySelector('[data-testid="cell-title-1"]');
+
+      cell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+      expect(component['editing']()).toBeNull();
+      expect(cell.querySelector('[data-testid="cell-editor"]')).toBeNull();
+
+      cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      fixture.detectChanges();
+      expect(component['isEditing'](courses[0], 'title')).toBeTrue();
+      expect(cell.querySelector('[data-testid="cell-editor"]')).not.toBeNull();
+    });
+
+    it('does not make the read-only pkid, partner and course-group columns editable', () => {
+      for (const testid of ['cell-pkid-1', 'cell-partner-1', 'cell-group-1']) {
+        const cell = fixture.nativeElement.querySelector(`[data-testid="${testid}"]`);
+        cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        fixture.detectChanges();
+      }
+      expect(component['editing']()).toBeNull();
+    });
+
+    it('persists an edited cell through getById + update on blur, preserving the n-n links', fakeAsync(() => {
+      component['startEdit'](courses[0], 'title');
+      component['editValue'] = 'Alpha 課程（修訂）';
+      component['commit'](courses[0], 'title');
+      tick();
+
+      expect(service.getById).toHaveBeenCalledWith(1);
+      expect(service.update).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          pkid: 1,
+          title: 'Alpha 課程（修訂）',
+          certificationPkids: [5],
+          jobCategoryPkids: [7],
+        }),
+      );
+      expect(component['editing']()).toBeNull();
+      expect(component['courses']().find((c) => c.pkid === 1)!.title).toBe('Alpha 課程（修訂）');
+    }));
+
+    it('maps the date and dropdown editors to the right request fields', fakeAsync(() => {
+      component['startEdit'](courses[0], 'scheduleOn');
+      component['editValue'] = new Date(2027, 5, 15);
+      component['commit'](courses[0], 'scheduleOn');
+      tick();
+      expect(service.update).toHaveBeenCalledWith(
+        jasmine.objectContaining({ scheduleOn: '2027-06-15' }),
+      );
+
+      component['startEdit'](courses[0], 'publishStatusPkid');
+      component['editValue'] = 2;
+      component['commit'](courses[0], 'publishStatusPkid');
+      tick();
+      expect(service.update).toHaveBeenCalledWith(
+        jasmine.objectContaining({ publishStatusPkid: 2 }),
+      );
+    }));
+
+    it('blocks an empty required field, keeps edit mode and does not save', () => {
+      component['startEdit'](courses[0], 'title');
+      component['editValue'] = '   ';
+      component['commit'](courses[0], 'title');
+
+      expect(component['editError']()).toBeTruthy();
+      expect(component['isEditing'](courses[0], 'title')).toBeTrue();
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects negative values in 時數 / 定價 / 點數', () => {
+      for (const field of ['hour', 'listPrice', 'learningCredit'] as const) {
+        component['startEdit'](courses[0], field);
+        component['editValue'] = -1;
+        component['commit'](courses[0], field);
+        expect(component['editError']()).toBeTruthy();
+      }
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a non-numeric value in a numeric column', () => {
+      component['startEdit'](courses[0], 'hour');
+      component['editValue'] = null;
+      component['commit'](courses[0], 'hour');
+
+      expect(component['editError']()).toBeTruthy();
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid date', () => {
+      component['startEdit'](courses[0], 'scheduleOn');
+      component['editValue'] = new Date('not-a-date');
+      component['commit'](courses[0], 'scheduleOn');
+
+      expect(component['editError']()).toBeTruthy();
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects 上架日期 later than 下架日期', () => {
+      // courses[0].scheduleOff is 2036-01-01.
+      component['startEdit'](courses[0], 'scheduleOn');
+      component['editValue'] = new Date(2037, 0, 1);
+      component['commit'](courses[0], 'scheduleOn');
+
+      expect(component['editError']()).toBeTruthy();
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('reverts the cell and surfaces the error when the server rejects the save', fakeAsync(() => {
+      const toast = spyOn(messageService, 'add');
+      service.update.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 500, error: { detail: '伺服器錯誤' } })),
+      );
+
+      component['startEdit'](courses[0], 'title');
+      component['editValue'] = '不會保存';
+      component['commit'](courses[0], 'title');
+      tick();
+
+      expect(component['editing']()).toBeNull();
+      expect(component['courses']().find((c) => c.pkid === 1)!.title).toBe('Alpha 課程');
+      expect(toast).toHaveBeenCalledWith(
+        jasmine.objectContaining({ severity: 'error', detail: '伺服器錯誤' }),
+      );
+    }));
   });
 });

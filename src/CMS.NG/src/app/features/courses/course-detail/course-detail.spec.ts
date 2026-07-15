@@ -95,6 +95,35 @@ describe('CourseDetail', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/courses', '1', 'edit']);
   });
 
+  it('encodes the public-site URL built from the pkid and courseId into the QR code', () => {
+    expect(component()['qrUrl']()).toBe('https://www.uuu.com.tw/Course/Show/1/C001');
+    // The rendered image is a real PNG produced from that URL.
+    expect(component()['qrImage']()).toMatch(/^data:image\/png/);
+  });
+
+  it('shows the courseId as the QR code title', () => {
+    const title = fixture.nativeElement.querySelector('[data-testid="qr-title"]');
+    expect(title.textContent).toContain('C001');
+    expect(fixture.nativeElement.querySelector('[data-testid="qr-image"]').src).toMatch(
+      /^data:image\/png/,
+    );
+  });
+
+  it('downloads the QR code as a PNG image named after the course', () => {
+    const realCreate = document.createElement.bind(document);
+    const anchor = realCreate('a') as HTMLAnchorElement;
+    spyOn(anchor, 'click');
+    spyOn(document, 'createElement').and.callFake((tag: string) =>
+      tag === 'a' ? anchor : realCreate(tag),
+    );
+
+    fixture.nativeElement.querySelector('[data-testid="qr-download"] button').click();
+
+    expect(anchor.click).toHaveBeenCalled();
+    expect(anchor.href).toMatch(/^data:image\/png/);
+    expect(anchor.download).toBe('qrcode-C001.png');
+  });
+
   it('returns to the list when the course does not exist', () => {
     service.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
 

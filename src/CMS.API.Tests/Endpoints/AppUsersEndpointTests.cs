@@ -254,26 +254,9 @@ public class AppUsersEndpointTests : IClassFixture<AppRoleApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Fact]
-    public async Task PostResetPassword_Existing_Returns204()
-    {
-        _factory.AppUsers.Setup(r => r.ResetPasswordAsync("helen")).ReturnsAsync(true);
-
-        var response = await _client.PostAsync("/api/appusers/helen/reset-password", null);
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        _factory.AppUsers.Verify(r => r.ResetPasswordAsync("helen"), Times.Once);
-    }
-
-    [Fact]
-    public async Task PostResetPassword_Missing_Returns404()
-    {
-        _factory.AppUsers.Setup(r => r.ResetPasswordAsync("ghost")).ReturnsAsync(false);
-
-        var response = await _client.PostAsync("/api/appusers/ghost/reset-password", null);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
+    // reset-password is Admin-only and needs a real bearer token, so its end-to-end tests live in
+    // AppUserResetPasswordEndpointTests (SecuredApiFactory), not here where the fallback auth policy
+    // is switched off.
 
     [Fact]
     public async Task GetLookupApproles_Returns200WithRoles()

@@ -104,4 +104,29 @@ public class LookupRepository : ILookupRepository
             ORDER BY CourseId ASC
             """);
     }
+
+    public async Task<IEnumerable<TrainingCenterLookup>> GetTrainingCentersAsync()
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        return await conn.QueryAsync<TrainingCenterLookup>("""
+            SELECT  pkid AS Pkid,
+                    Name AS Name
+            FROM    dbo.TrainingCenter
+            ORDER BY DisplayOrder ASC
+            """);
+    }
+
+    public async Task<PromotionLookup?> GetPromotionByCodeAsync(string promoCode)
+    {
+        using var conn = _connectionFactory.CreateConnection();
+        return await conn.QuerySingleOrDefaultAsync<PromotionLookup>("""
+            SELECT  pkid        AS Pkid,
+                    PromoCode   AS PromoCode,
+                    Topic       AS Topic,
+                    Description AS Description
+            FROM    dbo.Promotion2
+            WHERE   PromoCode = @PromoCode
+            """,
+            new { PromoCode = promoCode });
+    }
 }

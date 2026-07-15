@@ -10,6 +10,8 @@ import { CourseGroupLookup } from '@core/models/course-group-lookup.model';
 import { CertificationLookup } from '@core/models/certification-lookup.model';
 import { JobCategoryLookup } from '@core/models/job-category-lookup.model';
 import { CourseLookup } from '@core/models/course-lookup.model';
+import { TrainingCenterLookup } from '@core/models/training-center-lookup.model';
+import { PromotionLookup } from '@core/models/promotion-lookup.model';
 
 @Injectable({ providedIn: 'root' })
 export class LookupService {
@@ -46,5 +48,16 @@ export class LookupService {
 
   getCourses(): Observable<CourseLookup[]> {
     return this.http.get<CourseLookup[]>(`${this.baseUrl}/courses`);
+  }
+
+  getTrainingCenters(): Observable<TrainingCenterLookup[]> {
+    return this.http.get<TrainingCenterLookup[]>(`${this.baseUrl}/training-centers`);
+  }
+
+  /** Resolve a typed PromoCode to its Promotion2 row (404 → caller handles "not found"). */
+  getPromotionByCode(promoCode: string): Observable<PromotionLookup> {
+    return this.http.get<PromotionLookup>(
+      `${this.baseUrl}/promotions/${encodeURIComponent(promoCode)}`,
+    );
   }
 }

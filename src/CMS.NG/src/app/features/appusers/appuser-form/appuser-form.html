@@ -11,6 +11,18 @@
         [outlined]="true"
         (onClick)="cancel()"
       />
+      @if (isEdit() && isAdmin()) {
+        <p-button
+          type="button"
+          label="重設密碼為預設值"
+          icon="pi pi-key"
+          severity="warn"
+          [outlined]="true"
+          [loading]="resettingPassword()"
+          (onClick)="confirmResetPassword()"
+          data-testid="reset-password-button"
+        />
+      }
       <p-button
         type="submit"
         label="儲存"

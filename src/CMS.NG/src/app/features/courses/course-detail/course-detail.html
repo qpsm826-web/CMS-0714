@@ -101,6 +101,26 @@
         <span class="field__value">{{ c.canRepeat ? '是' : '否' }}</span>
       </div>
     </div>
+
+    @if (qrImage(); as qr) {
+      <div class="qr-block">
+        <span class="qr-block__title" data-testid="qr-title">{{ c.courseId }}</span>
+        <img
+          class="qr-block__image"
+          [src]="qr"
+          [alt]="c.courseId + ' QR Code'"
+          data-testid="qr-image"
+        />
+        <p-button
+          label="下載 QR Code"
+          icon="pi pi-download"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="downloadQr()"
+          data-testid="qr-download"
+        />
+      </div>
+    }
   </div>
 
   <div class="page-card section-card">

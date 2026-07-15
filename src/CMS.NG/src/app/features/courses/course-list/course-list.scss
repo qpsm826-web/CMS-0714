@@ -18,6 +18,21 @@
   text-align: center;
 }
 
+.editable-cell {
+  cursor: cell;
+}
+
+.cell-editor {
+  width: 100%;
+}
+
+.edit-error {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--p-red-500, #ef4444);
+  font-size: 0.75rem;
+}
+
 .drawer-actions {
   display: flex;
   justify-content: flex-end;

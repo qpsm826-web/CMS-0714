@@ -9,6 +9,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { AppUser } from '@core/models/app-user.model';
 import { AppUserService } from '@core/services/app-user.service';
+import { AuthService } from '@core/services/auth.service';
 
 @Component({
   selector: 'app-appuser-detail',
@@ -18,12 +19,16 @@ import { AppUserService } from '@core/services/app-user.service';
 })
 export class AppUserDetail {
   private readonly service = inject(AppUserService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
 
   /** Bound from the :id route param (userId — a string PK). */
   readonly id = input.required<string>();
+
+  /** Reset-to-default is an Admin-only action; the button is hidden for everyone else. */
+  protected readonly isAdmin = this.auth.isAdmin;
 
   protected readonly user = signal<AppUser | null>(null);
   protected readonly loading = signal(false);

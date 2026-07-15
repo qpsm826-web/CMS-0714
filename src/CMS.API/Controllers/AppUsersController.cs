@@ -1,5 +1,6 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
@@ -86,9 +87,16 @@ public class AppUsersController : ControllerBase
         return deleted ? NoContent() : NotFound();
     }
 
-    /// <summary>Reset the user's password back to the system default.</summary>
+    /// <summary>
+    /// Reset the user's password back to the system default. Admin-only: the role is enforced
+    /// server-side via the "Admin" role claim, so a non-Admin caller gets 403 even with a valid
+    /// token. No password or hash crosses the wire — only the target UserId in, success/failure out.
+    /// </summary>
+    [Authorize(Roles = "Admin")]
     [HttpPost("{id}/reset-password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResetPassword(string id)
     {

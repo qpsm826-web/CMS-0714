@@ -6,14 +6,17 @@ import { TableModule, TableLazyLoadEvent } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { DatePickerModule } from 'primeng/datepicker';
+import { CheckboxModule } from 'primeng/checkbox';
 import { TooltipModule } from 'primeng/tooltip';
+import { AutoFocus } from 'primeng/autofocus';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map, switchMap } from 'rxjs';
 
-import { Course, CourseQuery } from '@core/models/course.model';
+import { Course, CourseQuery, CourseRequest } from '@core/models/course.model';
 import { CourseService } from '@core/services/course.service';
 import { LookupService } from '@core/services/lookup.service';
 import { PartnerLookup } from '@core/models/partner-lookup.model';
@@ -40,6 +43,25 @@ interface TriStateOption {
   value: boolean | null;
 }
 
+/** Columns the list table edits in place — everything except pkid and the two FK lookups. */
+type EditableField =
+  | 'displayOrder'
+  | 'courseId'
+  | 'prodCourseId'
+  | 'title'
+  | 'publishStatusPkid'
+  | 'scheduleOn'
+  | 'scheduleOff'
+  | 'hour'
+  | 'listPrice'
+  | 'learningCredit'
+  | 'canRepeat';
+
+interface EditingCell {
+  pkid: number;
+  field: EditableField;
+}
+
 function emptyFilters(): CourseQuery {
   return {
     keyword: null,
@@ -62,9 +84,12 @@ function emptyFilters(): CourseQuery {
     ButtonModule,
     DrawerModule,
     InputTextModule,
+    InputNumberModule,
     SelectModule,
     DatePickerModule,
+    CheckboxModule,
     TooltipModule,
+    AutoFocus,
     DatePipe,
   ],
   templateUrl: './course-list.html',
@@ -110,6 +135,15 @@ export class CourseList implements OnInit {
 
   protected readonly sort = signal<SortState>(this.readSort());
   protected readonly page = signal<PageState>(this.readPage());
+
+  /** The single cell currently in inline-edit mode, or null when none is. */
+  protected readonly editing = signal<EditingCell | null>(null);
+  /** Inline validation message shown under the active editor; blocks the save. */
+  protected readonly editError = signal<string | null>(null);
+  /** True while a save round-trip is in flight, to ignore further blur/change events. */
+  protected readonly savingEdit = signal(false);
+  /** Working value bound to the active editor; committed to the row only on success. */
+  protected editValue: string | number | boolean | Date | null = null;
 
   ngOnInit(): void {
     forkJoin({
@@ -161,7 +195,9 @@ export class CourseList implements OnInit {
   protected applyFilters(): void {
     this.filters.scheduleOnFrom = this.scheduleOnFromDate ? toIso(this.scheduleOnFromDate) : null;
     this.filters.scheduleOnTo = this.scheduleOnToDate ? toIso(this.scheduleOnToDate) : null;
-    this.filters.scheduleOffFrom = this.scheduleOffFromDate ? toIso(this.scheduleOffFromDate) : null;
+    this.filters.scheduleOffFrom = this.scheduleOffFromDate
+      ? toIso(this.scheduleOffFromDate)
+      : null;
     this.filters.scheduleOffTo = this.scheduleOffToDate ? toIso(this.scheduleOffToDate) : null;
 
     this.writeFilters();
@@ -233,6 +269,227 @@ export class CourseList implements OnInit {
         });
       },
     });
+  }
+
+  // ---------- inline editing ----------
+
+  protected isEditing(course: Course, field: EditableField): boolean {
+    const cell = this.editing();
+    return cell?.pkid === course.pkid && cell.field === field;
+  }
+
+  /** Double-click handler: opens the editor for one cell, seeding it from the row. */
+  protected startEdit(course: Course, field: EditableField): void {
+    if (this.savingEdit()) {
+      return;
+    }
+    this.editError.set(null);
+    this.editValue = this.seedEditor(course, field);
+    this.editing.set({ pkid: course.pkid, field });
+  }
+
+  protected cancelEdit(): void {
+    this.editing.set(null);
+    this.editError.set(null);
+  }
+
+  /**
+   * Blur handler: validates the working value and, if valid, persists it. Invalid values keep the
+   * cell in edit mode with an inline error; a rejected save reverts the cell and toasts the error.
+   * Idempotent — once a save starts the cell leaves edit mode, so a trailing blur/change is a no-op.
+   */
+  protected commit(course: Course, field: EditableField): void {
+    if (!this.isEditing(course, field) || this.savingEdit()) {
+      return;
+    }
+
+    const value = this.normalize(field, this.editValue);
+    const error = this.validate(course, field, value);
+    if (error) {
+      this.editError.set(error);
+      return;
+    }
+
+    this.persist(course, field, value);
+  }
+
+  private seedEditor(
+    course: Course,
+    field: EditableField,
+  ): string | number | boolean | Date | null {
+    switch (field) {
+      case 'scheduleOn':
+        return fromIso(course.scheduleOn);
+      case 'scheduleOff':
+        return fromIso(course.scheduleOff);
+      case 'publishStatusPkid':
+        return course.publishStatusPkid;
+      default:
+        return course[field];
+    }
+  }
+
+  private normalize(
+    field: EditableField,
+    value: string | number | boolean | Date | null,
+  ): string | number | boolean | Date | null {
+    if (
+      (field === 'title' || field === 'courseId' || field === 'prodCourseId') &&
+      typeof value === 'string'
+    ) {
+      return value.trim();
+    }
+    return value;
+  }
+
+  /** Returns a Traditional-Chinese error message when the value is invalid, else null. */
+  private validate(
+    course: Course,
+    field: EditableField,
+    value: string | number | boolean | Date | null,
+  ): string | null {
+    switch (field) {
+      case 'title':
+      case 'courseId':
+      case 'prodCourseId':
+        return typeof value === 'string' && value.length > 0 ? null : '此欄位為必填。';
+      case 'displayOrder':
+        return this.validateNumber(value, false);
+      case 'hour':
+      case 'listPrice':
+      case 'learningCredit':
+        return this.validateNumber(value, true);
+      case 'publishStatusPkid':
+        return value == null ? '請選擇上架狀態。' : null;
+      case 'canRepeat':
+        return null;
+      case 'scheduleOn': {
+        const invalid = this.validateDate(value);
+        if (invalid) {
+          return invalid;
+        }
+        return (value as Date) > fromIso(course.scheduleOff) ? '上架日期不可晚於下架日期。' : null;
+      }
+      case 'scheduleOff': {
+        const invalid = this.validateDate(value);
+        if (invalid) {
+          return invalid;
+        }
+        return fromIso(course.scheduleOn) > (value as Date) ? '上架日期不可晚於下架日期。' : null;
+      }
+    }
+  }
+
+  private validateNumber(
+    value: string | number | boolean | Date | null,
+    nonNegative: boolean,
+  ): string | null {
+    if (typeof value !== 'number' || Number.isNaN(value)) {
+      return '請輸入有效數字。';
+    }
+    if (nonNegative && value < 0) {
+      return '數值不可為負數。';
+    }
+    return null;
+  }
+
+  private validateDate(value: string | number | boolean | Date | null): string | null {
+    return value instanceof Date && !Number.isNaN(value.getTime()) ? null : '請輸入有效日期。';
+  }
+
+  /**
+   * Re-reads the full course (the list row omits the n-n pkid lists) so the update does not wipe
+   * the course's certifications / job categories, applies the one edited field, then saves.
+   */
+  private persist(
+    course: Course,
+    field: EditableField,
+    value: string | number | boolean | Date | null,
+  ): void {
+    this.savingEdit.set(true);
+    this.service
+      .getById(course.pkid)
+      .pipe(
+        map((full) => this.applyField(this.toRequest(full), field, value)),
+        switchMap((request) => this.service.update(request)),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.savingEdit.set(false);
+          this.courses.update((list) => list.map((c) => (c.pkid === updated.pkid ? updated : c)));
+          this.editing.set(null);
+          this.editError.set(null);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.savingEdit.set(false);
+          this.editing.set(null);
+          this.editError.set(null);
+          this.messageService.add({
+            severity: 'error',
+            summary: '儲存失敗',
+            detail: error.error?.detail ?? '無法更新此欄位。',
+          });
+        },
+      });
+  }
+
+  private applyField(
+    request: CourseRequest,
+    field: EditableField,
+    value: string | number | boolean | Date | null,
+  ): CourseRequest {
+    switch (field) {
+      case 'scheduleOn':
+        request.scheduleOn = toIso(value as Date);
+        break;
+      case 'scheduleOff':
+        request.scheduleOff = toIso(value as Date);
+        break;
+      case 'displayOrder':
+      case 'hour':
+      case 'listPrice':
+      case 'learningCredit':
+      case 'publishStatusPkid':
+        request[field] = value as number;
+        break;
+      case 'canRepeat':
+        request.canRepeat = value as boolean;
+        break;
+      default:
+        request[field] = value as string;
+    }
+    return request;
+  }
+
+  private toRequest(course: Course): CourseRequest {
+    return {
+      pkid: course.pkid,
+      title: course.title,
+      officialTitle: course.officialTitle,
+      courseId: course.courseId,
+      prodCourseId: course.prodCourseId,
+      friendlyUrl: course.friendlyUrl,
+      displayOrder: course.displayOrder,
+      partnerPkid: course.partnerPkid,
+      courseGroupPkid: course.courseGroupPkid,
+      publishStatusPkid: course.publishStatusPkid,
+      scheduleOn: course.scheduleOn,
+      scheduleOff: course.scheduleOff,
+      hour: course.hour,
+      listPrice: course.listPrice,
+      learningCredit: course.learningCredit,
+      material: course.material,
+      objective: course.objective,
+      target: course.target,
+      prerequisites: course.prerequisites,
+      outline: course.outline,
+      towardCertOrExam: course.towardCertOrExam,
+      note: course.note,
+      otherInfo: course.otherInfo,
+      canRepeat: course.canRepeat,
+      certificationPkids: course.certifications.map((c) => c.pkid),
+      jobCategoryPkids: course.jobCategories.map((j) => j.pkid),
+    };
   }
 
   // ---------- session storage ----------

@@ -12,4 +12,8 @@ public interface ILookupRepository
     Task<IEnumerable<CertificationLookup>> GetCertificationsAsync();
     Task<IEnumerable<JobCategoryLookup>> GetJobCategoriesAsync();
     Task<IEnumerable<CourseLookup>> GetCoursesAsync();
+    Task<IEnumerable<TrainingCenterLookup>> GetTrainingCentersAsync();
+
+    /// <summary>Resolve a typed PromoCode to a Promotion2 row; null when no such code exists.</summary>
+    Task<PromotionLookup?> GetPromotionByCodeAsync(string promoCode);
 }

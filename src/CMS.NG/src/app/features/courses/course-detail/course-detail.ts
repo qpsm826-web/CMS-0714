@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -7,6 +7,7 @@ import { MessageService } from 'primeng/api';
 
 import { Course } from '@core/models/course.model';
 import { CourseService } from '@core/services/course.service';
+import { toQrDataUrl } from '@core/utils/qr-code.util';
 
 @Component({
   selector: 'app-course-detail',
@@ -24,6 +25,18 @@ export class CourseDetail {
 
   protected readonly course = signal<Course | null>(null);
   protected readonly loading = signal(false);
+
+  /** Public-site course URL encoded into the QR code. */
+  protected readonly qrUrl = computed(() => {
+    const c = this.course();
+    return c ? `https://www.uuu.com.tw/Course/Show/${c.pkid}/${c.courseId}` : null;
+  });
+
+  /** PNG data URL of the rendered QR code; recomputed only when the URL changes. */
+  protected readonly qrImage = computed(() => {
+    const url = this.qrUrl();
+    return url ? toQrDataUrl(url) : null;
+  });
 
   constructor() {
     effect(() => this.load(this.id()));
@@ -58,6 +71,18 @@ export class CourseDetail {
 
   protected viewPublishStatus(pkid: number): void {
     this.router.navigate(['/publish-statuses', pkid]);
+  }
+
+  /** Downloads the generated QR code as a PNG file named after the course. */
+  protected downloadQr(): void {
+    const image = this.qrImage();
+    const c = this.course();
+    if (!image || !c) return;
+
+    const link = document.createElement('a');
+    link.href = image;
+    link.download = `qrcode-${c.courseId}.png`;
+    link.click();
   }
 
   protected edit(): void {

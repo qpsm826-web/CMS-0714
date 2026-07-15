@@ -7,11 +7,12 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { CheckboxModule } from 'primeng/checkbox';
 import { MultiSelectModule } from 'primeng/multiselect';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 
 import { AppUser, AppUserRequest } from '@core/models/app-user.model';
 import { AppRoleLookup } from '@core/models/app-role-lookup.model';
 import { AppUserService } from '@core/services/app-user.service';
+import { AuthService } from '@core/services/auth.service';
 import { LookupService } from '@core/services/lookup.service';
 
 @Component({
@@ -30,7 +31,9 @@ export class AppUserForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(AppUserService);
   private readonly lookupService = inject(LookupService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
 
   /** Present only on the edit route; absent means "add". */
@@ -39,7 +42,11 @@ export class AppUserForm implements OnInit {
   protected readonly isEdit = computed(() => !!this.id());
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+  protected readonly resettingPassword = signal(false);
   protected readonly roles = signal<AppRoleLookup[]>([]);
+
+  /** Reset-to-default is an Admin-only action; the button is hidden for everyone else. */
+  protected readonly isAdmin = this.auth.isAdmin;
 
   protected readonly form = this.fb.nonNullable.group({
     userId: ['', [Validators.required, Validators.maxLength(200)]],
@@ -125,6 +132,50 @@ export class AppUserForm implements OnInit {
           severity: 'error',
           summary: '儲存失敗',
           detail: error.error?.detail ?? '無法儲存使用者資料。',
+        });
+      },
+    });
+  }
+
+  /**
+   * Reset the edited user's password back to the system default. Admin-only (the backend enforces
+   * the role too, returning 403 otherwise). Only the UserId is sent — no password or hash leaves
+   * the client. Confirmed first because it silently invalidates the user's current password.
+   */
+  protected confirmResetPassword(): void {
+    const userId = this.id();
+    const userName = this.form.controls.userName.value;
+    if (!userId) {
+      return;
+    }
+
+    this.confirmationService.confirm({
+      header: '重設密碼',
+      message: `確定要將使用者「${userName}」的密碼重設為系統預設密碼？`,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: '重設',
+      rejectLabel: '取消',
+      accept: () => this.resetPassword(userId, userName),
+    });
+  }
+
+  private resetPassword(userId: string, userName: string): void {
+    this.resettingPassword.set(true);
+    this.service.resetPassword(userId).subscribe({
+      next: () => {
+        this.resettingPassword.set(false);
+        this.messageService.add({
+          severity: 'success',
+          summary: '重設成功',
+          detail: `使用者「${userName}」的密碼已重設為系統預設密碼。`,
+        });
+      },
+      error: (error: HttpErrorResponse) => {
+        this.resettingPassword.set(false);
+        this.messageService.add({
+          severity: 'error',
+          summary: '重設失敗',
+          detail: error.error?.detail ?? '無法重設密碼。',
         });
       },
     });

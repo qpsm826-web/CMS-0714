@@ -1,9 +1,7 @@
 using System.Data;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using CMS.API.Data;
 using CMS.API.Models;
+using CMS.API.Security;
 using Dapper;
 
 namespace CMS.API.Repositories;
@@ -225,33 +223,6 @@ public class AppUserRepository : IAppUserRepository
             "SELECT configValue FROM dbo.SysConfig WHERE configKey = 'appConfig'",
             transaction: tx);
 
-        return HashPassword(ExtractDefaultPassword(json));
-    }
-
-    private static string ExtractDefaultPassword(string? configJson)
-    {
-        if (!string.IsNullOrWhiteSpace(configJson))
-        {
-            using var doc = JsonDocument.Parse(configJson);
-            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
-                doc.RootElement.TryGetProperty("defaultPassword", out var prop) &&
-                prop.ValueKind == JsonValueKind.String)
-            {
-                var value = prop.GetString();
-                if (!string.IsNullOrEmpty(value))
-                {
-                    return value;
-                }
-            }
-        }
-
-        throw new InvalidOperationException(
-            "SysConfig 'appConfig' is missing a non-empty defaultPassword value.");
-    }
-
-    private static string HashPassword(string password)
-    {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(password));
-        return Convert.ToHexString(hash).ToLowerInvariant();
+        return PasswordHasher.Hash(AppConfigReader.ReadDefaultPassword(json));
     }
 }

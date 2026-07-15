@@ -78,12 +78,29 @@ describe('CourseForm', () => {
     };
   }
 
+  /** Asserts the action toolbar is pinned (sticky, top 0) and still holds Save + Cancel. */
+  function expectStickyToolbar(fixture: ComponentFixture<CourseForm>): void {
+    const toolbar: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid="form-toolbar"]',
+    );
+    expect(toolbar).withContext('toolbar element').not.toBeNull();
+    expect(toolbar.classList).toContain('form-toolbar');
+
+    // The fixture host is attached to document.body in tests, so the scoped styles resolve.
+    const style = getComputedStyle(toolbar);
+    expect(style.position).withContext('toolbar position').toBe('sticky');
+    expect(style.top).withContext('toolbar top offset').toBe('0px');
+
+    expect(toolbar.querySelector('[data-testid="save-button"]'))
+      .withContext('Save button')
+      .not.toBeNull();
+    expect(toolbar.querySelector('[data-testid="cancel-button"]'))
+      .withContext('Cancel button')
+      .not.toBeNull();
+  }
+
   beforeEach(async () => {
-    service = jasmine.createSpyObj<CourseService>('CourseService', [
-      'getById',
-      'create',
-      'update',
-    ]);
+    service = jasmine.createSpyObj<CourseService>('CourseService', ['getById', 'create', 'update']);
     service.getById.and.returnValue(of(alpha));
     service.create.and.returnValue(of(alpha));
     service.update.and.returnValue(of(alpha));
@@ -146,6 +163,10 @@ describe('CourseForm', () => {
 
     it('renders no pkid label in add mode', () => {
       expect(fixture.nativeElement.querySelector('[data-testid="form-pkid"]')).toBeNull();
+    });
+
+    it('pins the action toolbar (sticky) with Save and Cancel present', () => {
+      expectStickyToolbar(fixture);
     });
 
     it('does not save an invalid form', () => {
@@ -237,6 +258,10 @@ describe('CourseForm', () => {
       const pkidEl = fixture.nativeElement.querySelector('[data-testid="form-pkid"]');
       expect(pkidEl.textContent).toContain('1');
       expect(pkidEl.tagName).not.toBe('INPUT');
+    });
+
+    it('pins the action toolbar (sticky) with Save and Cancel present', () => {
+      expectStickyToolbar(fixture);
     });
 
     it('updates with the loaded pkid spliced into the payload', () => {
