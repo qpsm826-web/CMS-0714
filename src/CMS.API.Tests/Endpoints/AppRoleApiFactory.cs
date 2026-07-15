@@ -14,6 +14,11 @@ namespace CMS.API.Tests.Endpoints;
 public class AppRoleApiFactory : WebApplicationFactory<Program>
 {
     public Mock<IAppRoleRepository> AppRoles { get; } = new();
+    public Mock<IAppUserRepository> AppUsers { get; } = new();
+    public Mock<IPublishStatusRepository> PublishStatuses { get; } = new();
+    public Mock<IPartnerRepository> Partners { get; } = new();
+    public Mock<ICourseGroupRepository> CourseGroups { get; } = new();
+    public Mock<ICourseRepository> Courses { get; } = new();
     public Mock<ILookupRepository> Lookups { get; } = new();
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -21,8 +26,18 @@ public class AppRoleApiFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IAppRoleRepository>();
+            services.RemoveAll<IAppUserRepository>();
+            services.RemoveAll<IPublishStatusRepository>();
+            services.RemoveAll<IPartnerRepository>();
+            services.RemoveAll<ICourseGroupRepository>();
+            services.RemoveAll<ICourseRepository>();
             services.RemoveAll<ILookupRepository>();
             services.AddScoped(_ => AppRoles.Object);
+            services.AddScoped(_ => AppUsers.Object);
+            services.AddScoped(_ => PublishStatuses.Object);
+            services.AddScoped(_ => Partners.Object);
+            services.AddScoped(_ => CourseGroups.Object);
+            services.AddScoped(_ => Courses.Object);
             services.AddScoped(_ => Lookups.Object);
         });
 

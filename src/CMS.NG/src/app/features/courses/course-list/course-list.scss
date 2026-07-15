@@ -1,0 +1,41 @@
+.table-card {
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+
+.col-numeric {
+  text-align: right;
+}
+
+.col-actions {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.empty-row {
+  padding: 2rem 0;
+  color: var(--cms-muted);
+  text-align: center;
+}
+
+.drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.field__range {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  p-datepicker {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.field__range-sep {
+  color: var(--cms-muted);
+}

@@ -1,0 +1,21 @@
+.table-card {
+  padding: 0.75rem;
+}
+
+.col-actions {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.empty-row {
+  padding: 2rem 0;
+  color: var(--cms-muted);
+  text-align: center;
+}
+
+.drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}

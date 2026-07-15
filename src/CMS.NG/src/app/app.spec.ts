@@ -32,8 +32,26 @@ describe('App', () => {
     expect(text).toContain('系統管理 Admin');
     expect(text).toContain('角色 AppRole');
 
-    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a.nav-item');
-    expect(link.getAttribute('href')).toBe('/approles');
+    const links: HTMLAnchorElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('a.nav-item'),
+    );
+    const appRoleLink = links.find((link) => link.textContent?.includes('角色 AppRole'));
+    expect(appRoleLink?.getAttribute('href')).toBe('/approles');
+  });
+
+  it('renders the Course nav group with the Partner entry linking to /partners', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('課程管理 Course');
+    expect(text).toContain('合作廠商 Partner');
+
+    const links: HTMLAnchorElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('a.nav-item'),
+    );
+    const partnerLink = links.find((link) => link.textContent?.includes('合作廠商 Partner'));
+    expect(partnerLink?.getAttribute('href')).toBe('/partners');
   });
 
   it('collapses and expands the sidebar', () => {

@@ -24,4 +24,67 @@ public class LookupsController : ControllerBase
         var users = await _repository.GetAppUsersAsync();
         return Ok(users);
     }
+
+    /// <summary>Slim AppRole list for the AppUser role multiselect.</summary>
+    [HttpGet("approles")]
+    [ProducesResponseType(typeof(IEnumerable<AppRoleLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<AppRoleLookup>>> GetAppRoles()
+    {
+        var roles = await _repository.GetAppRolesAsync();
+        return Ok(roles);
+    }
+
+    /// <summary>Slim PublishStatus list for future FK pickers (Course, Promotion2).</summary>
+    [HttpGet("publish-statuses")]
+    [ProducesResponseType(typeof(IEnumerable<PublishStatusLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<PublishStatusLookup>>> GetPublishStatuses()
+    {
+        var statuses = await _repository.GetPublishStatusesAsync();
+        return Ok(statuses);
+    }
+
+    /// <summary>Slim Partner list for future FK pickers (Certification, Course, PartnerCourseGroup).</summary>
+    [HttpGet("partners")]
+    [ProducesResponseType(typeof(IEnumerable<PartnerLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<PartnerLookup>>> GetPartners()
+    {
+        var partners = await _repository.GetPartnersAsync();
+        return Ok(partners);
+    }
+
+    /// <summary>Slim CourseGroup list for future FK pickers (Course, PartnerCourseGroup).</summary>
+    [HttpGet("course-groups")]
+    [ProducesResponseType(typeof(IEnumerable<CourseGroupLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<CourseGroupLookup>>> GetCourseGroups()
+    {
+        var courseGroups = await _repository.GetCourseGroupsAsync();
+        return Ok(courseGroups);
+    }
+
+    /// <summary>Slim Certification list for the Course N-N multiselect.</summary>
+    [HttpGet("certifications")]
+    [ProducesResponseType(typeof(IEnumerable<CertificationLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<CertificationLookup>>> GetCertifications()
+    {
+        var certifications = await _repository.GetCertificationsAsync();
+        return Ok(certifications);
+    }
+
+    /// <summary>Slim JobCategory list for the Course N-N multiselect.</summary>
+    [HttpGet("job-categories")]
+    [ProducesResponseType(typeof(IEnumerable<JobCategoryLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<JobCategoryLookup>>> GetJobCategories()
+    {
+        var jobCategories = await _repository.GetJobCategoriesAsync();
+        return Ok(jobCategories);
+    }
+
+    /// <summary>Slim Course list for future FK pickers (CourseFAQ, CourseRelatedLink, HotCourse).</summary>
+    [HttpGet("courses")]
+    [ProducesResponseType(typeof(IEnumerable<CourseLookup>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<CourseLookup>>> GetCourses()
+    {
+        var courses = await _repository.GetCoursesAsync();
+        return Ok(courses);
+    }
 }

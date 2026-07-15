@@ -1,0 +1,51 @@
+<form [formGroup]="form" (ngSubmit)="save()">
+  <div class="page-card page-header">
+    <h1 class="page-header__title">{{ isEdit() ? '編輯課程群組' : '新增課程群組' }}</h1>
+
+    <div class="page-header__actions">
+      <p-button
+        type="button"
+        label="取消"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="cancel()"
+      />
+      <p-button
+        type="submit"
+        label="儲存"
+        icon="pi pi-check"
+        [loading]="saving()"
+        data-testid="save-button"
+      />
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">課程群組資料</h2>
+
+    @if (isEdit()) {
+      <div class="field">
+        <span class="field__label">主代碼</span>
+        <span class="field__value" data-testid="form-pkid">{{ pkid() }}</span>
+        <small class="field__hint">主代碼為伺服器自動產生的主鍵，不可修改。</small>
+      </div>
+    }
+
+    <div class="field">
+      <label class="field__label" for="description">
+        群組名稱 <span class="field__required">*</span>
+      </label>
+      <input
+        pInputText
+        id="description"
+        class="w-full"
+        formControlName="description"
+        maxlength="100"
+      />
+      @if (isInvalid('description')) {
+        <small class="field__error">請輸入群組名稱。</small>
+      }
+    </div>
+  </div>
+</form>

@@ -30,7 +30,15 @@ export class App {
 
   protected readonly navGroups = signal<NavGroup[]>([
     { label: '首頁管理 Home', icon: 'pi pi-home', items: [] },
-    { label: '課程管理 Course', icon: 'pi pi-folder', items: [] },
+    {
+      label: '課程管理 Course',
+      icon: 'pi pi-folder',
+      items: [
+        { label: '課程 Course', icon: 'pi pi-book', route: '/courses' },
+        { label: '合作廠商 Partner', icon: 'pi pi-building', route: '/partners' },
+        { label: '課程群組 CourseGroup', icon: 'pi pi-sitemap', route: '/course-groups' },
+      ],
+    },
     { label: '說明會 Seminar', icon: 'pi pi-comments', items: [] },
     { label: '活動管理 Promotion', icon: 'pi pi-megaphone', items: [] },
     { label: '線上報名 Forms', icon: 'pi pi-file-edit', items: [] },
@@ -41,13 +49,20 @@ export class App {
       icon: 'pi pi-shield',
       items: [
         { label: '角色 AppRole', icon: 'pi pi-id-card', route: '/approles' },
-        { label: '使用者 AppUser', icon: 'pi pi-user' },
+        { label: '使用者 AppUser', icon: 'pi pi-user', route: '/appusers' },
+        {
+          label: '發布狀態 PublishStatus',
+          icon: 'pi pi-flag',
+          route: '/publish-statuses',
+        },
       ],
     },
   ]);
 
-  /** Groups start collapsed except the one holding the only implemented feature. */
-  protected readonly expandedGroups = signal<Set<string>>(new Set(['系統管理 Admin']));
+  /** Groups start collapsed except the ones holding implemented features. */
+  protected readonly expandedGroups = signal<Set<string>>(
+    new Set(['課程管理 Course', '系統管理 Admin']),
+  );
 
   protected toggleSidebar(): void {
     this.collapsed.update((value) => !value);
