@@ -10,6 +10,28 @@
 .col-actions {
   text-align: center;
   white-space: nowrap;
+
+  // Freeze the actions column to the right edge so 檢視/編輯/刪除 stay reachable
+  // when the 15-column table overflows horizontally on narrow viewports (<~1150px).
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  box-shadow: -6px 0 6px -6px rgb(15 23 42 / 15%);
+}
+
+// Opaque backgrounds so scrolled cells don't bleed through the frozen column.
+// Element+class + Angular's encapsulation attribute outrank PrimeNG's cell default.
+th.col-actions {
+  z-index: 2;
+  background: var(--p-datatable-header-cell-background, var(--cms-card-bg, #fff));
+}
+
+td.col-actions {
+  background: var(--cms-card-bg, #fff);
+}
+
+tr:hover td.col-actions {
+  background: var(--p-datatable-row-hover-background, var(--cms-sidebar-hover, #f1f5f9));
 }
 
 .empty-row {
