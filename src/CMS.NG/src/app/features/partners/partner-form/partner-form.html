@@ -1,0 +1,116 @@
+<form [formGroup]="form" (ngSubmit)="save()">
+  <div class="page-card page-header">
+    <h1 class="page-header__title">{{ isEdit() ? '編輯合作廠商' : '新增合作廠商' }}</h1>
+
+    <div class="page-header__actions">
+      <p-button
+        type="button"
+        label="取消"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="cancel()"
+      />
+      <p-button
+        type="submit"
+        label="儲存"
+        icon="pi pi-check"
+        [loading]="saving()"
+        data-testid="save-button"
+      />
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">合作廠商資料</h2>
+
+    @if (isEdit()) {
+      <div class="field">
+        <span class="field__label">主代碼</span>
+        <span class="field__value" data-testid="form-pkid">{{ pkid() }}</span>
+        <small class="field__hint">主代碼為伺服器自動產生的主鍵，不可修改。</small>
+      </div>
+    }
+
+    <div class="field">
+      <label class="field__label" for="name">
+        廠商名稱 <span class="field__required">*</span>
+      </label>
+      <input pInputText id="name" class="w-full" formControlName="name" maxlength="50" />
+      @if (isInvalid('name')) {
+        <small class="field__error">請輸入廠商名稱。</small>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="appKey">
+        關鍵字代碼 <span class="field__required">*</span>
+      </label>
+      <input pInputText id="appKey" class="w-full" formControlName="appKey" maxlength="10" />
+      @if (isInvalid('appKey')) {
+        <small class="field__error">請輸入關鍵字代碼。</small>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="nameOnPartnerMenu">
+        選單顯示名稱 <span class="field__required">*</span>
+      </label>
+      <input
+        pInputText
+        id="nameOnPartnerMenu"
+        class="w-full"
+        formControlName="nameOnPartnerMenu"
+        maxlength="200"
+      />
+      @if (isInvalid('nameOnPartnerMenu')) {
+        <small class="field__error">請輸入選單顯示名稱。</small>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="nameOnCourseDetailPage">
+        課程詳情頁顯示名稱 <span class="field__required">*</span>
+      </label>
+      <input
+        pInputText
+        id="nameOnCourseDetailPage"
+        class="w-full"
+        formControlName="nameOnCourseDetailPage"
+        maxlength="50"
+      />
+      @if (isInvalid('nameOnCourseDetailPage')) {
+        <small class="field__error">請輸入課程詳情頁顯示名稱。</small>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="displayOrder">
+        顯示順序 <span class="field__required">*</span>
+      </label>
+      <p-inputnumber
+        inputId="displayOrder"
+        styleClass="w-full"
+        formControlName="displayOrder"
+        [useGrouping]="false"
+      />
+      @if (isInvalid('displayOrder')) {
+        <small class="field__error">請輸入顯示順序。</small>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="imageFilename">圖片檔名</label>
+      <input
+        pInputText
+        id="imageFilename"
+        class="w-full"
+        formControlName="imageFilename"
+        maxlength="50"
+      />
+      @if (isInvalid('imageFilename')) {
+        <small class="field__error">圖片檔名不可超過 50 字元。</small>
+      }
+    </div>
+  </div>
+</form>

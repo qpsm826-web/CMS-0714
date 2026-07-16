@@ -1,0 +1,76 @@
+<div class="page-card page-header">
+  <h1 class="page-header__title">檢視使用者</h1>
+
+  <div class="page-header__actions">
+    <p-button
+      label="返回"
+      icon="pi pi-arrow-left"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="back()"
+    />
+    @if (isAdmin()) {
+      <p-button
+        label="重設密碼"
+        icon="pi pi-key"
+        severity="warn"
+        [outlined]="true"
+        (onClick)="confirmResetPassword()"
+        data-testid="reset-password-button"
+      />
+    }
+    <p-button label="編輯" icon="pi pi-pencil" (onClick)="edit()" data-testid="edit-button" />
+  </div>
+</div>
+
+@if (user(); as u) {
+  <div class="page-card section-card">
+    <h2 class="section-card__title">使用者資料</h2>
+
+    <div class="detail-grid">
+      <div class="field">
+        <span class="field__label">主代碼</span>
+        <span class="field__value">{{ u.pkid }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">使用者帳號</span>
+        <span class="field__value" data-testid="detail-userid">{{ u.userId }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">使用者名稱</span>
+        <span class="field__value">{{ u.userName }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">啟用狀態</span>
+        <span class="field__value">
+          <p-tag
+            [value]="u.isActive ? '啟用' : '停用'"
+            [severity]="u.isActive ? 'success' : 'danger'"
+          />
+        </span>
+      </div>
+      <div class="field">
+        <span class="field__label">密碼更新時間</span>
+        <span class="field__value">
+          {{ u.passwordUpdatedTime ? (u.passwordUpdatedTime + 'Z' | date: 'yyyy-MM-dd HH:mm') : '—' }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">角色（{{ u.roleCount }}）</h2>
+
+    @if (u.roles.length) {
+      <div class="chip-list">
+        @for (role of u.roles; track role.roleId) {
+          <p-chip [label]="role.label" />
+        }
+      </div>
+    } @else {
+      <span class="field__value">尚未指派角色。</span>
+    }
+  </div>
+} @else if (loading()) {
+  <div class="page-card section-card">載入中…</div>
+}

@@ -1,0 +1,47 @@
+<div class="login">
+  <form class="login__card" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="login__brand">
+      <span class="login__logo" aria-hidden="true">UWA</span>
+      <h1 class="login__title">內容管理系統</h1>
+      <p class="login__subtitle">請登入以繼續</p>
+    </div>
+
+    <div class="login__field">
+      <label for="userId">帳號</label>
+      <input
+        pInputText
+        id="userId"
+        type="text"
+        autocomplete="username"
+        formControlName="userId"
+        [class.ng-dirty]="form.controls.userId.invalid && form.controls.userId.touched"
+      />
+      @if (form.controls.userId.invalid && form.controls.userId.touched) {
+        <small class="login__error">請輸入帳號。</small>
+      }
+    </div>
+
+    <div class="login__field">
+      <label for="password">密碼</label>
+      <p-password
+        inputId="password"
+        formControlName="password"
+        autocomplete="current-password"
+        [feedback]="false"
+        [toggleMask]="true"
+        [fluid]="true"
+      />
+      @if (form.controls.password.invalid && form.controls.password.touched) {
+        <small class="login__error">請輸入密碼。</small>
+      }
+    </div>
+
+    <p-button
+      type="submit"
+      label="登入"
+      styleClass="login__submit"
+      [loading]="loading()"
+      [fluid]="true"
+    />
+  </form>
+</div>

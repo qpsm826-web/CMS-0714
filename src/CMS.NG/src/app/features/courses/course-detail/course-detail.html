@@ -1,0 +1,199 @@
+<div class="page-card page-header">
+  <h1 class="page-header__title">檢視課程</h1>
+
+  <div class="page-header__actions">
+    <p-button
+      label="返回"
+      icon="pi pi-arrow-left"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="back()"
+    />
+    <p-button
+      label="匯出 PDF"
+      icon="pi pi-file-pdf"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="exporting()"
+      (onClick)="exportPdf()"
+      data-testid="export-pdf-button"
+    />
+    <p-button label="編輯" icon="pi pi-pencil" (onClick)="edit()" data-testid="edit-button" />
+  </div>
+</div>
+
+@if (course(); as c) {
+  <div class="page-card section-card">
+    <h2 class="section-card__title">基本資料</h2>
+
+    <div class="detail-grid">
+      <div class="field">
+        <span class="field__label">主代碼</span>
+        <span class="field__value" data-testid="detail-pkid">{{ c.pkid }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">顯示順序</span>
+        <span class="field__value">{{ c.displayOrder }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">簡介代碼</span>
+        <span class="field__value">{{ c.courseId }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">科目代碼</span>
+        <span class="field__value">{{ c.prodCourseId }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">課程名稱</span>
+        <span class="field__value">{{ c.title }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">官方名稱</span>
+        <span class="field__value">{{ c.officialTitle ?? '—' }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">友善網址</span>
+        <span class="field__value">{{ c.friendlyUrl }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">原廠</span>
+        <span class="field__value">
+          @if (c.partner) {
+            <a class="field__link" (click)="viewPartner(c.partnerPkid)">{{ c.partner.name }}</a>
+          }
+        </span>
+      </div>
+      <div class="field">
+        <span class="field__label">課程群組</span>
+        <span class="field__value">
+          @if (c.courseGroup) {
+            <a class="field__link" (click)="viewCourseGroup(c.courseGroupPkid!)">{{
+              c.courseGroup.description
+            }}</a>
+          } @else {
+            —
+          }
+        </span>
+      </div>
+      <div class="field">
+        <span class="field__label">上架狀態</span>
+        <span class="field__value">
+          @if (c.publishStatus) {
+            <a class="field__link" (click)="viewPublishStatus(c.publishStatusPkid)">{{
+              c.publishStatus.description
+            }}</a>
+          }
+        </span>
+      </div>
+      <div class="field">
+        <span class="field__label">上架日期</span>
+        <span class="field__value">{{ c.scheduleOn | date: 'yyyy/MM/dd' }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">下架日期</span>
+        <span class="field__value">{{ c.scheduleOff | date: 'yyyy/MM/dd' }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">時數</span>
+        <span class="field__value">{{ c.hour }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">定價</span>
+        <span class="field__value">{{ c.listPrice }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">點數</span>
+        <span class="field__value">{{ c.learningCredit }}</span>
+      </div>
+      <div class="field">
+        <span class="field__label">允許重聽</span>
+        <span class="field__value">{{ c.canRepeat ? '是' : '否' }}</span>
+      </div>
+    </div>
+
+    @if (qrImage(); as qr) {
+      <div class="qr-block">
+        <span class="qr-block__title" data-testid="qr-title">{{ c.courseId }}</span>
+        <img
+          class="qr-block__image"
+          [src]="qr"
+          [alt]="c.courseId + ' QR Code'"
+          data-testid="qr-image"
+        />
+        <p-button
+          label="下載 QR Code"
+          icon="pi pi-download"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="downloadQr()"
+          data-testid="qr-download"
+        />
+      </div>
+    }
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">課程內容</h2>
+
+    <div class="field">
+      <span class="field__label">教材</span>
+      <p class="field__value field__value--block">{{ c.material ?? '—' }}</p>
+    </div>
+    <div class="field">
+      <span class="field__label">課程目標</span>
+      <p class="field__value field__value--block">{{ c.objective ?? '—' }}</p>
+    </div>
+    <div class="field">
+      <span class="field__label">適合對象</span>
+      <p class="field__value field__value--block">{{ c.target ?? '—' }}</p>
+    </div>
+    <div class="field">
+      <span class="field__label">先備知識</span>
+      <p class="field__value field__value--block">{{ c.prerequisites ?? '—' }}</p>
+    </div>
+    <div class="field">
+      <span class="field__label">課程大綱</span>
+      <p class="field__value field__value--block">{{ c.outline ?? '—' }}</p>
+    </div>
+    <div class="field">
+      <span class="field__label">考證資訊</span>
+      <p class="field__value field__value--block">{{ c.towardCertOrExam ?? '—' }}</p>
+    </div>
+    <div class="field">
+      <span class="field__label">備註</span>
+      <p class="field__value field__value--block">{{ c.note ?? '—' }}</p>
+    </div>
+    <div class="field">
+      <span class="field__label">其他資訊</span>
+      <p class="field__value field__value--block">{{ c.otherInfo ?? '—' }}</p>
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">相關認證</h2>
+    @if (c.certifications.length > 0) {
+      <div class="chip-list">
+        @for (cert of c.certifications; track cert.pkid) {
+          <p-tag [value]="cert.title" severity="info" />
+        }
+      </div>
+    } @else {
+      <span class="field__value">尚未設定</span>
+    }
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">相關職務類別</h2>
+    @if (c.jobCategories.length > 0) {
+      <div class="chip-list">
+        @for (jobCategory of c.jobCategories; track jobCategory.pkid) {
+          <p-tag [value]="jobCategory.description" severity="info" />
+        }
+      </div>
+    } @else {
+      <span class="field__value">尚未設定</span>
+    }
+  </div>
+} @else if (loading()) {
+  <div class="page-card section-card">載入中…</div>
+}

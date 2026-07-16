@@ -1,0 +1,105 @@
+<form [formGroup]="form" (ngSubmit)="save()">
+  <div class="page-card page-header">
+    <h1 class="page-header__title">{{ isEdit() ? '編輯使用者' : '新增使用者' }}</h1>
+
+    <div class="page-header__actions">
+      <p-button
+        type="button"
+        label="取消"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="cancel()"
+      />
+      @if (isEdit() && isAdmin()) {
+        <p-button
+          type="button"
+          label="重設密碼為預設值"
+          icon="pi pi-key"
+          severity="warn"
+          [outlined]="true"
+          [loading]="resettingPassword()"
+          (onClick)="confirmResetPassword()"
+          data-testid="reset-password-button"
+        />
+      }
+      <p-button
+        type="submit"
+        label="儲存"
+        icon="pi pi-check"
+        [loading]="saving()"
+        data-testid="save-button"
+      />
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">使用者資料</h2>
+
+    <div class="field">
+      <label class="field__label" for="userId">
+        使用者帳號 <span class="field__required">*</span>
+      </label>
+      <input
+        pInputText
+        id="userId"
+        class="w-full"
+        formControlName="userId"
+        placeholder="請輸入使用者帳號"
+        maxlength="200"
+      />
+      @if (isEdit()) {
+        <small class="field__hint">使用者帳號為主鍵，建立後不可修改。</small>
+      } @else {
+        <small class="field__hint">新帳號的初始密碼為系統預設密碼。</small>
+      }
+      @if (isInvalid('userId')) {
+        <small class="field__error">請輸入使用者帳號。</small>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="userName">
+        使用者名稱 <span class="field__required">*</span>
+      </label>
+      <input
+        pInputText
+        id="userName"
+        class="w-full"
+        formControlName="userName"
+        maxlength="200"
+      />
+      @if (isInvalid('userName')) {
+        <small class="field__error">請輸入使用者名稱。</small>
+      }
+    </div>
+
+    <div class="field">
+      <div class="field__checkbox">
+        <p-checkbox inputId="isActive" formControlName="isActive" [binary]="true" />
+        <label for="isActive">啟用此帳號</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">角色</h2>
+
+    <p-multiselect
+      inputId="roles"
+      styleClass="w-full"
+      formControlName="roles"
+      [options]="roles()"
+      optionLabel="label"
+      optionValue="roleId"
+      placeholder="選擇角色（可複選）"
+      [filter]="true"
+      filterBy="label"
+      [showToggleAll]="true"
+      [maxSelectedLabels]="9999"
+      display="chip"
+      appendTo="body"
+      emptyMessage="尚無角色"
+    />
+  </div>
+</form>

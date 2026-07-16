@@ -1,0 +1,78 @@
+<form [formGroup]="form" (ngSubmit)="save()">
+  <div class="page-card page-header">
+    <h1 class="page-header__title">{{ isEdit() ? '編輯發布狀態' : '新增發布狀態' }}</h1>
+
+    <div class="page-header__actions">
+      <p-button
+        type="button"
+        label="取消"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="cancel()"
+      />
+      <p-button
+        type="submit"
+        label="儲存"
+        icon="pi pi-check"
+        [loading]="saving()"
+        data-testid="save-button"
+      />
+    </div>
+  </div>
+
+  <div class="page-card section-card">
+    <h2 class="section-card__title">發布狀態資料</h2>
+
+    <div class="field">
+      <label class="field__label" for="pkid">
+        主代碼 <span class="field__required">*</span>
+      </label>
+      <p-inputnumber
+        inputId="pkid"
+        styleClass="w-full"
+        formControlName="pkid"
+        [min]="0"
+        [max]="255"
+        [useGrouping]="false"
+      />
+      @if (isEdit()) {
+        <small class="field__hint">主代碼為主鍵，建立後不可修改。</small>
+      }
+      @if (isInvalid('pkid')) {
+        <small class="field__error">請輸入主代碼（0～255 的整數）。</small>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="description">
+        說明 <span class="field__required">*</span>
+      </label>
+      <input
+        pInputText
+        id="description"
+        class="w-full"
+        formControlName="description"
+        maxlength="50"
+      />
+      @if (isInvalid('description')) {
+        <small class="field__error">請輸入說明。</small>
+      }
+    </div>
+
+    <div class="field field--checkbox">
+      <p-checkbox inputId="isDraft" formControlName="isDraft" [binary]="true" />
+      <label class="field__label" for="isDraft">草稿</label>
+    </div>
+
+    <div class="field field--checkbox">
+      <p-checkbox inputId="isPublished" formControlName="isPublished" [binary]="true" />
+      <label class="field__label" for="isPublished">已發布</label>
+    </div>
+
+    <div class="field field--checkbox">
+      <p-checkbox inputId="isDiscontinued" formControlName="isDiscontinued" [binary]="true" />
+      <label class="field__label" for="isDiscontinued">已停用</label>
+    </div>
+  </div>
+</form>

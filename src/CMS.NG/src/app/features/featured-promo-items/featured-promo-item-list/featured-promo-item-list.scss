@@ -1,0 +1,132 @@
+.board {
+  padding: 1rem;
+}
+
+// ---------- tabs ----------
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 2px solid var(--p-content-border-color, #dee2e6);
+  margin-bottom: 1rem;
+}
+
+.tab {
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--p-content-border-color, #dee2e6);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: var(--p-surface-100, #f1f3f5);
+  color: var(--cms-muted, #6c757d);
+  cursor: pointer;
+
+  &--active {
+    background: var(--p-content-background, #fff);
+    color: var(--p-primary-color, #2563eb);
+    font-weight: 600;
+    margin-bottom: -2px;
+    border-bottom: 2px solid var(--p-content-background, #fff);
+  }
+}
+
+// ---------- week navigator ----------
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.week-nav__label {
+  min-width: 10rem;
+  text-align: center;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+// ---------- day groups ----------
+
+.day {
+  margin-bottom: 0.75rem;
+}
+
+.day__header {
+  padding: 0.35rem 0.75rem;
+  background: var(--p-surface-200, #e9ecef);
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+// ---------- slot rows ----------
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+
+  &--editing {
+    align-items: flex-start;
+  }
+}
+
+.slot__no {
+  width: 1.25rem;
+  text-align: right;
+  color: var(--cms-muted, #6c757d);
+}
+
+.slot__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.slot__cell {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--p-content-border-color, #ced4da);
+  border-radius: 4px;
+  background: var(--p-content-background, #fff);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &--empty {
+    background: var(--p-surface-50, #f8f9fa);
+  }
+}
+
+.slot--editing app-featured-promo-item-form {
+  flex: 1;
+}
+
+// ---------- text-link actions ----------
+
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--p-primary-color, #2563eb);
+  cursor: pointer;
+  text-decoration: underline;
+
+  &:hover:not(:disabled) {
+    text-decoration: none;
+  }
+
+  &:disabled {
+    color: var(--cms-muted, #adb5bd);
+    cursor: default;
+    text-decoration: none;
+  }
+
+  &--danger {
+    color: var(--p-red-500, #e24c4c);
+  }
+}
