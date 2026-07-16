@@ -1,4 +1,5 @@
 using System.Data;
+using CMS.API.Auditing;
 using CMS.API.Data;
 using CMS.API.Models;
 using Dapper;
@@ -7,11 +8,15 @@ namespace CMS.API.Repositories;
 
 public class CourseRepository : ICourseRepository
 {
-    private readonly IDbConnectionFactory _connectionFactory;
+    private const string AuditTable = "Course";
 
-    public CourseRepository(IDbConnectionFactory connectionFactory)
+    private readonly IDbConnectionFactory _connectionFactory;
+    private readonly RowAuditWriter _auditWriter;
+
+    public CourseRepository(IDbConnectionFactory connectionFactory, RowAuditWriter auditWriter)
     {
         _connectionFactory = connectionFactory;
+        _auditWriter = auditWriter;
     }
 
     private const string SelectList = """
@@ -52,6 +57,39 @@ public class CourseRepository : ICourseRepository
         LEFT JOIN dbo.CourseGroup cg ON cg.pkid = c.CourseGroup_pkid
         JOIN    dbo.PublishStatus ps ON ps.pkid = c.PublishStatus_pkid
         """;
+
+    // Root columns only (no nav objects, no n-n counts/lists) — the shape compared for the audit,
+    // so replacing certifications / job categories never shows up as a changed "column".
+    private const string SelectRow = """
+        SELECT  pkid               AS Pkid,
+                Title              AS Title,
+                OfficialTitle      AS OfficialTitle,
+                CourseId           AS CourseId,
+                ProdCourseId       AS ProdCourseId,
+                FriendlyUrl        AS FriendlyUrl,
+                DisplayOrder       AS DisplayOrder,
+                Partner_pkid       AS PartnerPkid,
+                CourseGroup_pkid   AS CourseGroupPkid,
+                PublishStatus_pkid AS PublishStatusPkid,
+                ScheduleOn         AS ScheduleOn,
+                ScheduleOff        AS ScheduleOff,
+                Hour               AS Hour,
+                ListPrice          AS ListPrice,
+                LearningCredit     AS LearningCredit,
+                Material           AS Material,
+                Objective          AS Objective,
+                Target             AS Target,
+                Prerequisites      AS Prerequisites,
+                Outline            AS Outline,
+                TowardCertOrExam   AS TowardCertOrExam,
+                Note               AS Note,
+                OtherInfo          AS OtherInfo,
+                CanRepeat          AS CanRepeat
+        FROM    dbo.Course
+        """;
+
+    private static Task<Course?> LoadRowOnAsync(IDbConnection conn, IDbTransaction? tx, int pkid) =>
+        conn.QuerySingleOrDefaultAsync<Course>($"{SelectRow} WHERE pkid = @Pkid", new { Pkid = pkid }, tx);
 
     private const string SelectCertificationsOfCourse = """
         SELECT  cert.pkid          AS Pkid,
@@ -208,6 +246,9 @@ public class CourseRepository : ICourseRepository
 
         await ReplaceCertificationsAsync(conn, tx, newPkid, request.CertificationPkids);
         await ReplaceJobCategoriesAsync(conn, tx, newPkid, request.JobCategoryPkids);
+
+        var created = (await LoadRowOnAsync(conn, tx, newPkid))!;
+        await _auditWriter.LogInsertAsync(AuditTable, created, conn, tx);
         tx.Commit();
 
         return (await GetByIdAsync(newPkid))!;
@@ -219,8 +260,16 @@ public class CourseRepository : ICourseRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
+        // Load the pre-update row so the audit lists exactly the columns that change.
+        var before = await LoadRowOnAsync(conn, tx, request.Pkid);
+        if (before is null)
+        {
+            tx.Rollback();
+            return null;
+        }
+
         // pkid is IDENTITY and immutable — only the payload columns are updated.
-        var affected = await conn.ExecuteAsync("""
+        await conn.ExecuteAsync("""
             UPDATE dbo.Course
             SET    Title              = @Title,
                    OfficialTitle      = @OfficialTitle,
@@ -250,14 +299,11 @@ public class CourseRepository : ICourseRepository
             RequestParameters(request),
             tx);
 
-        if (affected == 0)
-        {
-            tx.Rollback();
-            return null;
-        }
-
         await ReplaceCertificationsAsync(conn, tx, request.Pkid, request.CertificationPkids);
         await ReplaceJobCategoriesAsync(conn, tx, request.Pkid, request.JobCategoryPkids);
+
+        var after = (await LoadRowOnAsync(conn, tx, request.Pkid))!;
+        await _auditWriter.LogUpdateAsync(AuditTable, before, after, conn, tx);
         tx.Commit();
 
         return await GetByIdAsync(request.Pkid);
@@ -269,15 +315,24 @@ public class CourseRepository : ICourseRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
+        // Load the row first so the audit can record its first string column.
+        var row = await LoadRowOnAsync(conn, tx, pkid);
+        if (row is null)
+        {
+            tx.Rollback();
+            return false;
+        }
+
         // CourseInCertification / CourseJobCategories are Course's own n-n rows — always
         // cleared with the course rather than relying on the DB's ON DELETE CASCADE.
         await conn.ExecuteAsync("DELETE FROM dbo.CourseInCertification WHERE Course_pkid = @Pkid", new { Pkid = pkid }, tx);
         await conn.ExecuteAsync("DELETE FROM dbo.CourseJobCategories WHERE Course_pkid = @Pkid", new { Pkid = pkid }, tx);
 
-        var affected = await conn.ExecuteAsync("DELETE FROM dbo.Course WHERE pkid = @Pkid", new { Pkid = pkid }, tx);
+        await conn.ExecuteAsync("DELETE FROM dbo.Course WHERE pkid = @Pkid", new { Pkid = pkid }, tx);
+        await _auditWriter.LogDeleteAsync(AuditTable, row, conn, tx);
         tx.Commit();
 
-        return affected > 0;
+        return true;
     }
 
     /// <summary>CourseFAQ, CourseRelatedLink and HotCourse all carry a real FK constraint against

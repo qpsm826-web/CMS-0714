@@ -1,4 +1,6 @@
+using CMS.API.Auditing;
 using CMS.API.Data;
+using CMS.API.Middleware;
 using CMS.API.Repositories;
 using CMS.API.Security;
 using Dapper;
@@ -76,7 +78,13 @@ builder.Services.AddCors(options =>
         .AllowCredentials());
 });
 
+// Expose the current request (and its JWT) to the audit writer so it can stamp the acting user.
+builder.Services.AddHttpContextAccessor();
+
 builder.Services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
+
+// Cross-cutting audit writer, called by repositories after Insert/Update/Delete (wired next step).
+builder.Services.AddScoped<RowAuditWriter>();
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IAppRoleRepository, AppRoleRepository>();
 builder.Services.AddScoped<IAppUserRepository, AppUserRepository>();
@@ -86,15 +94,24 @@ builder.Services.AddScoped<ICourseGroupRepository, CourseGroupRepository>();
 builder.Services.AddScoped<ICourseRepository, CourseRepository>();
 builder.Services.AddScoped<IFeaturedPromoItemRepository, FeaturedPromoItemRepository>();
 builder.Services.AddScoped<ILookupRepository, LookupRepository>();
+builder.Services.AddScoped<IRowAuditRepository, RowAuditRepository>();
 
 var app = builder.Build();
 
-app.UseSwagger();
-app.UseSwaggerUI(options =>
+// Outermost: turn any unhandled exception into one safe, generic 500 (never leaking internals).
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+// Swagger is a development aid only. Serving it in production would expose the full API surface
+// (routes + schemas) to anonymous callers, so it is gated to the Development environment.
+if (app.Environment.IsDevelopment())
 {
-    options.SwaggerEndpoint("/swagger/v1/swagger.json", "CMS API v1");
-    options.RoutePrefix = "swagger";
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "CMS API v1");
+        options.RoutePrefix = "swagger";
+    });
+}
 
 app.UseCors(LocalhostCors);
 app.UseAuthentication();

@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { RowAuditService } from '@core/services/row-audit.service';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 
 import { AppUser } from '@core/models/app-user.model';
@@ -46,6 +47,7 @@ describe('AppUserDetail', () => {
       imports: [AppUserDetail],
       providers: [
         provideNoopAnimations(),
+        { provide: RowAuditService, useValue: { getForRecord: () => of([]) } },
         { provide: AppUserService, useValue: service },
         { provide: AuthService, useValue: { isAdmin } },
         { provide: Router, useValue: router },

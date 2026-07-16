@@ -1,4 +1,5 @@
 using System.Data;
+using CMS.API.Auditing;
 using CMS.API.Data;
 using CMS.API.Models;
 using CMS.API.Security;
@@ -8,12 +9,27 @@ namespace CMS.API.Repositories;
 
 public class AppUserRepository : IAppUserRepository
 {
-    private readonly IDbConnectionFactory _connectionFactory;
+    private const string AuditTable = "AppUser";
 
-    public AppUserRepository(IDbConnectionFactory connectionFactory)
+    private readonly IDbConnectionFactory _connectionFactory;
+    private readonly RowAuditWriter _auditWriter;
+
+    public AppUserRepository(IDbConnectionFactory connectionFactory, RowAuditWriter auditWriter)
     {
         _connectionFactory = connectionFactory;
+        _auditWriter = auditWriter;
     }
+
+    // Root columns only (no derived RoleCount / Roles, never PasswordHash) — the shape compared for
+    // the audit, so replacing the n-n role membership never shows up as a changed "column".
+    private const string SelectRow = """
+        SELECT  pkid AS Pkid, UserId AS UserId, UserName AS UserName,
+                IsActive AS IsActive, PasswordUpdatedTime AS PasswordUpdatedTime
+        FROM    dbo.AppUser
+        """;
+
+    private static Task<AppUser?> LoadRowOnAsync(IDbConnection conn, IDbTransaction? tx, string userId) =>
+        conn.QuerySingleOrDefaultAsync<AppUser>($"{SelectRow} WHERE UserId = @UserId", new { UserId = userId }, tx);
 
     // PasswordHash is deliberately excluded from every projection — it never leaves the backend.
     private const string SelectList = """
@@ -118,6 +134,9 @@ public class AppUserRepository : IAppUserRepository
             tx);
 
         await ReplaceRolesAsync(conn, tx, request.UserId, request.Roles);
+
+        var created = (await LoadRowOnAsync(conn, tx, request.UserId))!;
+        await _auditWriter.LogInsertAsync(AuditTable, created, conn, tx);
         tx.Commit();
 
         return (await GetByIdAsync(request.UserId))!;
@@ -129,8 +148,16 @@ public class AppUserRepository : IAppUserRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
+        // Load the pre-update row so the audit lists exactly the columns that change.
+        var before = await LoadRowOnAsync(conn, tx, request.UserId);
+        if (before is null)
+        {
+            tx.Rollback();
+            return null;
+        }
+
         // UserId is the immutable PK; PasswordHash / PasswordUpdatedTime are never touched here.
-        var affected = await conn.ExecuteAsync("""
+        await conn.ExecuteAsync("""
             UPDATE dbo.AppUser
             SET    UserName = @UserName,
                    IsActive = @IsActive
@@ -139,13 +166,10 @@ public class AppUserRepository : IAppUserRepository
             new { request.UserId, request.UserName, request.IsActive },
             tx);
 
-        if (affected == 0)
-        {
-            tx.Rollback();
-            return null;
-        }
-
         await ReplaceRolesAsync(conn, tx, request.UserId, request.Roles);
+
+        var after = (await LoadRowOnAsync(conn, tx, request.UserId))!;
+        await _auditWriter.LogUpdateAsync(AuditTable, before, after, conn, tx);
         tx.Commit();
 
         return await GetByIdAsync(request.UserId);
@@ -157,19 +181,28 @@ public class AppUserRepository : IAppUserRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
+        // Load the row first so the audit can record its first string column.
+        var row = await LoadRowOnAsync(conn, tx, userId);
+        if (row is null)
+        {
+            tx.Rollback();
+            return false;
+        }
+
         // The user's own AppUserRole rows are removed alongside it (not treated as dependents).
         await conn.ExecuteAsync(
             "DELETE FROM dbo.AppUserRole WHERE UserId = @UserId",
             new { UserId = userId },
             tx);
 
-        var affected = await conn.ExecuteAsync(
+        await conn.ExecuteAsync(
             "DELETE FROM dbo.AppUser WHERE UserId = @UserId",
             new { UserId = userId },
             tx);
 
+        await _auditWriter.LogDeleteAsync(AuditTable, row, conn, tx);
         tx.Commit();
-        return affected > 0;
+        return true;
     }
 
     public async Task<bool> ResetPasswordAsync(string userId)

@@ -102,11 +102,20 @@ signing key from the same `SysConfig.appConfig.symmetricSecurityKey` at validati
 Endpoint tests that aren't about auth null out the fallback policy in the test factory
 (`AppRoleApiFactory`); tests that *are* about auth keep it and mint a token (`SecuredApiFactory`).
 
-**Role-restricted actions.** Beyond mere authentication, an Admin-only action carries
+**Role-restricted actions.** Beyond mere authentication, an Admin-only surface carries
 `[Authorize(Roles = "Admin")]`, matched against the JWT `ClaimTypes.Role` claims — a non-Admin caller
-gets **403**, unauthenticated 401. The password-reset side-effect endpoint
-(`POST /api/appusers/{id}/reset-password`) is the reference; its Angular button is additionally gated
-on `AuthService.isAdmin`, but that hide is UX only and never the security boundary.
+gets **403**, unauthenticated 401. The whole **系統管理 Admin** management surface is gated at
+**controller level**: `AppUsersController`, `AppRolesController`, and `PublishStatusesController` each
+carry the attribute on the class (all actions), and `POST /api/appusers/{id}/reset-password` carries it
+on the action. This is safe because non-Admin features never hit those CRUD controllers for read data
+— the dropdown/option data they need (publish statuses, roles, partners, …) comes from
+`LookupsController` (`/api/lookups/*`), which stays authenticated-only and is **never** role-gated. So
+gating the CRUD controllers never breaks non-Admin course/partner editing. The Angular
+`AuthService.isAdmin` button-gate and the route `adminGuard` (`core/guards/admin.guard.ts` — bounces a
+non-Admin to `/courses`) are UX / defense-in-depth only; the server attribute is the real boundary.
+Endpoint tests prove the gate with real JWTs in `SecuredApiFactory` (non-Admin token → 403, Admin →
+200); `AppRoleApiFactory` authenticates every request as an Admin (a test `AuthenticationHandler`) so
+ordinary CRUD endpoint tests run the real authorization pipeline without minting a token each.
 
 **Self-service (change-password / profile).** Two `[Authorize]` endpoints let the signed-in user act
 on **their own** account — the target `UserId` always comes from the JWT `userId` claim, **never the
@@ -124,9 +133,27 @@ the sole path by which a user sets their own password.
 
 **Frontend auth state.** Lives in **session storage** (`AuthService`, key `cms-auth-profile`), never
 local storage. `authInterceptor` attaches `Authorization: Bearer <token>` to every request and, on
-401, clears the session and routes to `/login`; `authGuard` blocks app routes without a token. The
-**系統管理 Admin** menu shows only when the token's role claims include `Admin` — read from the stored
-token (`extractRoles`), never a separate API call.
+401, clears the session and routes to `/login`; `authGuard` blocks app routes without a token, and
+`adminGuard` additionally blocks the AppRole / AppUser / PublishStatus routes for non-Admins (see
+[Role-restricted actions](#authentication-and-authorization)). The **系統管理 Admin** menu shows only
+when the token's role claims include `Admin` — read from the stored token (`extractRoles`), never a
+separate API call.
+
+## Exception handling
+
+**Unhandled exceptions become one safe 500.** `Middleware/ExceptionHandlingMiddleware` is registered
+**outermost** in the pipeline: it logs the full exception server-side and returns a generic
+`ProblemDetails` (`發生未預期的錯誤，請稍後再試。`), **never** a stack trace, SQL text, or connection
+detail. Don't wrap controller actions in `try/catch` for unexpected errors — let them bubble to the
+middleware; keep explicit result codes (401/403/400/409 and validation problem details) exactly as
+the action returns them. The middleware catches only thrown exceptions, so responses produced by
+other middleware (401/403) or by model binding (400) pass through untouched. In endpoint tests it
+needs a non-Development environment (`UseEnvironment("Production")`), or the framework's developer
+exception page wins and the assertion on the generic body fails.
+
+On the client, `authInterceptor` toasts the response body's safe message on any **5xx** (falling back
+to a generic message), still clears the session and redirects to `/login` on **401**, and passes
+400/403/… through untouched so the originating form can surface them.
 
 ## Dates
 
@@ -175,6 +202,67 @@ within a group" gesture that would collide with a `UNIQUE` key is a dedicated si
 (`POST /{id}/move`) that **swaps** the two rows through a temporary slot value inside one
 transaction, never a plain UPDATE that would trip the constraint mid-swap.
 
+## Row audit
+
+**Every repository write records one `dbo.RowAudit` row** through the cross-cutting
+`Auditing/RowAuditWriter` (registered in `Program.cs` alongside `AddHttpContextAccessor()`; injected
+into every repository). The writer is generic — it discovers the entity's shape by reflection, so one
+instance serves all tables — and its `Build*`/static helpers are pure (unit-tested in
+`RowAuditWriterTests` with no DB or request). Columns: `TableName` (the literal table name, e.g.
+`"Course"`), `UserName` (the JWT `userName` claim via `IHttpContextAccessor`, else `"system"`),
+`PrimaryKeyValues` (the entity's `pkid` property as a string), `ActionType`
+(`Insert`/`Update`/`Delete`), `ActionDesc`, and `DateTime`. `ActionDesc` is the entity's **first
+string property** for insert/delete, and for update a **comma-separated list of the columns that
+changed**; it is truncated to the column's 1000 chars, and an update that changed nothing writes no
+row at all.
+
+Three things make it correct rather than merely present:
+
+- **Same connection + transaction.** Repositories call the `LogInsertAsync(table, entity, conn, tx)`
+  / `LogUpdateAsync(table, before, after, conn, tx)` / `LogDeleteAsync(table, entity, conn, tx)`
+  overloads on the write's own connection and transaction, so the audit commits or rolls back
+  atomically with the change — a failed or rolled-back write leaves no audit row. This is why the
+  previously transaction-free repos (PublishStatus, Partner, CourseGroup, FeaturedPromoItem) now open
+  a transaction for their writes.
+- **Load `before` first.** Update loads the pre-update row, applies the change, then loads `after`,
+  so the changed-column list is real. Delete loads the row before deleting so its first string column
+  is still available. Both loads run on the write's `conn`/`tx` (a private `LoadOnAsync`/`LoadRowOnAsync`
+  helper) so they see the in-flight transaction; the public `GetByIdAsync` delegates to the same
+  helper on its own connection.
+- **Compare real columns only.** `RowAuditWriter.ChangedProperties` skips reference-typed properties
+  (nav objects, n-n lists) — reference-equality would flag them changed on every update. For entities
+  that carry nav objects or n-n counts (AppRole, AppUser, Course), the before/after are loaded via a
+  **root-columns-only `SelectRow`** (no joins, no count subqueries, no child lists), so replacing n-n
+  membership never surfaces a phantom `UserCount`/`CertificationCount` change.
+
+Scope is the CRUD triad. Side-effect endpoints — `FeaturedPromoItemRepository.MoveSlotAsync` and
+`AppUserRepository.ResetPasswordAsync` — are deliberately **not** audited yet.
+
+A retrofitted repository is proved end-to-end in `PublishStatusRepositoryAuditTests`, which runs the
+real Dapper repository against an in-memory SQLite `dbo` schema (`SqliteAuditTestDb` attaches a
+shared-cache in-memory database as `dbo` so the `dbo.*` SQL resolves). It is the one place a
+repository runs against a database, justified by the audit behaviour being untestable through the
+mock-only layers.
+
+### Reading and showing the history
+
+`GET /api/rowaudit?tableName=Course&pkid=123` (`RowAuditController` + `RowAuditRepository`) returns a
+record's history newest first as `RowAuditEntry` rows (DateTime / UserName / ActionType / ActionDesc
+only — the caller already knows the table + pkid). `pkid` binds as an `int` and is compared as its
+string form against `PrimaryKeyValues`. Register `IRowAuditRepository` in `Program.cs` **and**
+`AppRoleApiFactory` like any repository.
+
+The frontend surfaces it through one reusable standalone component,
+`shared/components/row-audit-badge` (`RowAuditBadge`), with `tableName` and `pkid` inputs. It fetches
+on load, shows the latest change inline on a toolbar chip ("Update by alice · 2026-06-04 14:30"), and
+opens a `p-dialog` with the full trail; with no pkid (add mode) or no history it shows a neutral empty
+state and makes no request. **Every detail and form page** places it at the start of
+`.page-header__actions`, passing the page's table name and the record's `pkid` — bound from the loaded
+entity signal on detail pages (`course()?.pkid ?? null`) and from a `pkid` signal on forms (set in the
+edit-load branch; the string-PK forms AppRole/AppUser gained one for their surrogate `pkid`). Because
+the badge self-fetches, page specs that render it provide a `RowAuditService` stub. `FeaturedPromoItem`
+is a board with no detail/form page, so it has no badge.
+
 ## DELETE guard
 
 **`DELETE` refuses to orphan rows**: 409 + `ProblemDetails` when dependents exist, never cascade;
@@ -183,6 +271,13 @@ the frontend toasts `error.error.detail`. This holds even when the DB schema its
 guard) — the app never relies on that cascade; it always checks dependent tables first. The row's
 **own** n-n junction rows are not dependents: delete them alongside it, in the same transaction
 (`CourseRepository.DeleteAsync`), and leave them out of the guard's count.
+
+The count must cover **every** table with an incoming FK to this table — cross-check
+`REFERENCES [dbo].[<table>]` across `database/*.sql` before trusting `GetDependentCountAsync`. A
+missed FK (as once happened for `Promotion2.RelatedPartner_pkid` → `Partner`) lets the delete slip
+past the guard and then fail on the raw FK-violation 547 → generic **500** instead of a clean 409.
+Read the actual column too: `Promotion2` references `Partner` via `RelatedPartner_pkid`, and has no
+`Partner_pkid` column at all — a count against a non-existent column 500s every delete.
 
 ## PDF document exports
 

@@ -1,64 +1,50 @@
 # CLAUDE.md
 
 Admin CMS over an **existing** SQL Server DB: `src/CMS.API` (.NET 9, Dapper), `src/CMS.NG`
-(Angular 20 + PrimeNG 20), `src/CMS.API.Tests` (xUnit). `database/*.sql` are dumps of the live
-`CMS` schema, not migrations — it is the source of truth; **never create or alter the DB.**
+(Angular 20 + PrimeNG 20), `src/CMS.API.Tests` (xUnit). `database/*.sql` are dumps of the live `CMS`
+schema, not migrations — the source of truth; never create or alter the DB.
 
-**Read before building:**
-
-- Setup, commands, test infra, machine gotchas → [docs/setup-notes.md](docs/setup-notes.md).
-- Every Rule below in full (why/how + worked examples), the CRUD workflow, reference features to
-  copy, and the omitted-step checklist → [docs/feature-conventions.md](docs/feature-conventions.md)
-  + `spec/code-gen.convention.md`. `spec/ui-sample-*.png` are style only, not content.
+**Read before building:** [docs/setup-notes.md](docs/setup-notes.md) (setup, commands, test infra,
+gotchas). Every Rule below maps 1:1 to a heading in
+[docs/feature-conventions.md](docs/feature-conventions.md) — the _why/how_, worked example, and
+reference impl, plus the CRUD workflow + checklist and `spec/code-gen.convention.md`. **Read the
+matching heading before touching an area.**
 
 ## Architecture
 
-**Backend.** Controller → repository → `IDbConnectionFactory`; no service layer, thin controllers
-mapping results to status codes. **Dapper only — never Entity Framework.** A global fallback policy
-demands a valid bearer token on every endpoint; `AuthController` holds the non-CRUD auth actions.
-Slim FK / n-n picker lists all live in the shared `LookupsController` (`GET /api/lookups/<plural>`,
-one action + `<Entity>Lookup` per table), mirrored by `core/services/lookup.service.ts` — extend that
-pair when a table becomes an FK target, never a per-feature endpoint.
+**Backend.** Controller → repository → `IDbConnectionFactory`; no service layer, thin controllers,
+**Dapper only, never EF**. A global fallback policy requires a bearer token on every endpoint;
+`AuthController` holds the non-CRUD auth actions. Cross-cutting: `Auditing/RowAuditWriter` (row audit
+inside each write's transaction) and `Middleware/ExceptionHandlingMiddleware` (outermost → one generic
+500).
 
 **Frontend.** Standalone components lazy-loaded in `app.routes.ts`; state in signals, no store; API
-base URL from `@env`, never a proxy. Most features are a list/detail/form triad; an inline-editing
-spec is a single-page **board** instead (`FeaturedPromoItem`).
+base from `@env`, never a proxy. Auth in **session storage**; interceptor attaches the bearer, guard
+redirects to `/login`. Features are a list/detail/form triad — except an inline-edit spec, which is a
+single-page **board** (`FeaturedPromoItem`).
 
 ## Rules
 
-Cross-cutting invariants — the tripwires. Each links to its full section (mechanism, exact values,
-worked examples) in [docs/feature-conventions.md](docs/feature-conventions.md); read it before
-touching that area.
+Tripwires only; the matching [feature-conventions.md](docs/feature-conventions.md) heading has the
+rest. **Read it first.**
 
-- **Read the `PRIMARY KEY`, not the column list** — string / non-IDENTITY-numeric / IDENTITY-numeric
-  PKs each create & form differently, and `pkid` isn't always the PK. `PUT` takes the PK from the
-  body, never a route param. → [Primary keys](docs/feature-conventions.md#primary-keys--the-full-taxonomy)
-- **Backend-only columns never cross the API boundary** — out of every model, DTO, and SELECT; set
-  server-side, keep out of `UpdateAsync`, mutate only via a dedicated side-effect endpoint (login is
-  the sole server-side read of `PasswordHash`). → [Backend-only columns](docs/feature-conventions.md#backend-only-columns)
-- **Auth** — global `RequireAuthenticatedUser` fallback; only `login` is `[AllowAnonymous]`, on the
-  **action, not the controller** (a controller-level one exposes `PUT /profile`). Login returns **one
-  generic 401** for every failure — never branch the message. Self-service change-password / profile
-  take the caller's `UserId` from the **JWT, never the body**. Admin-only actions use
-  `[Authorize(Roles = "Admin")]` server-side (the `isAdmin` button-gate is UX only). Frontend auth in
-  **session storage**; `authInterceptor` attaches the bearer + routes `/login` on 401. →
-  [Authentication](docs/feature-conventions.md#authentication-and-authorization)
-- **Dapper multi-map SELECT: every root column precedes the first nav object's columns** (`splitOn`
-  is positional); nullable FK → `LEFT JOIN`. → [SELECT ordering](docs/feature-conventions.md#dapper-multi-map-select-ordering)
-- **n-n links are delete-then-reinsert** in the parent write's transaction; lists show a count, a
-  single record reads the full list. → [n-n relations](docs/feature-conventions.md#n-n-relations)
-- **`DELETE` refuses to orphan rows** — 409 + `ProblemDetails` when dependents exist, never cascade;
-  the row's own junction rows are deleted alongside it, not counted. →
-  [DELETE guard](docs/feature-conventions.md#delete-guard)
-- **A secondary `UNIQUE` gets a pre-write 409 guard** (`…TakenAsync(…, excludePkid)`; `excludePkid`
-  is `0` on create, the body's pkid on update). → [Secondary UNIQUE](docs/feature-conventions.md#secondary-unique-keys)
-- **Inline-editing specs are a board, not a triad** (`FeaturedPromoItem`): one route, inline `*-form`
-  child, slot-move/swap side-effect endpoint. → [Board features](docs/feature-conventions.md#board-style-features-custom-ui)
-- **Dates never round-trip through UTC** — `date` columns are `DateOnly`; serialize client-side with
-  `toIso()` (`core/utils/date.util.ts`). → [Dates](docs/feature-conventions.md#dates)
-- **PDF/document exports** — one static, layout-only builder per document under `Documents/`;
-  QuestPDF license + embedded fonts registered once; partner docs render a curated allowlist (no
-  internal admin columns) with Taipei-timezone timestamps; client downloads the blob through the
-  interceptor and try/catches the error-blob parse. → [PDF exports](docs/feature-conventions.md#pdf-document-exports)
-- **Nullability comes from the schema, not the mockups.**
-- **UI text is Traditional Chinese**; code and comments are English.
+- **PKs** — read the `PRIMARY KEY` constraint, not the columns (string / non-IDENTITY / IDENTITY differ); `PUT` takes the PK from the **body**.
+- **Backend-only columns** (`PasswordHash`) — never in any model / DTO / SELECT / `UpdateAsync`; set server-side, mutate only via a side-effect endpoint; login is the sole read.
+- **Auth** — token on every endpoint; `[AllowAnonymous]` on the `login` **action** only; one generic 401 for all login failures; 24 h JWT, key = `SysConfig.appConfig.symmetricSecurityKey`, roles as `ClaimTypes.Role`.
+- **Self-service** (change-password / profile) — `UserId` from the JWT, never the body; change-password enforces `PasswordPolicy` → 204.
+- **Admin-only** — `AppUsers` / `AppRoles` / `PublishStatuses` + `reset-password` = `[Authorize(Roles="Admin")]`; non-Admin dropdowns via `LookupsController`; `isAdmin` / `adminGuard` are UX only.
+- **Frontend auth** — **session storage** only (`AuthService`, `cms-auth-profile`); `authInterceptor` = bearer + 401→`/login` + safe-5xx toast.
+- **Exceptions** — outermost `ExceptionHandlingMiddleware` → one generic 500, never leak stack/SQL, no per-controller try/catch; 401/403/400/409 pass through.
+- **Dapper multi-map** — every root column precedes the first nav object's columns (`splitOn` is positional); nullable FK → `LEFT JOIN`, single display field off a NOT-NULL FK → flat column.
+- **n-n links** — delete-then-reinsert in the parent write's transaction; list shows a count, single-record reads the full list.
+- **`DELETE` refuses to orphan** — 409 on dependents, never cascade; the count must cover **every** incoming FK (`REFERENCES [dbo].[T]` in `database/*.sql`); own junction rows deleted alongside, not counted.
+- **Secondary `UNIQUE`** — pre-write 409 guard (`…TakenAsync(…, excludePkid)`; `excludePkid` = `0` create / body pkid update).
+- **Every write audits** — one `dbo.RowAudit` row on the write's own transaction (rollback drops it); side-effect endpoints aren't audited; detail/form pages show `<app-row-audit-badge [tableName] [pkid]>`.
+- **Dates** — `date` columns are `DateOnly`; serialize with `toIso()` (`core/utils/date.util.ts`), never through UTC.
+- **PDF/document exports** — one static, layout-only builder per document under `Documents/`; QuestPDF license + embedded fonts registered once (`Program.cs` + builder static ctor); partner docs render a curated allowlist (no internal admin columns), Taipei-timezone timestamps; client downloads the blob via the interceptor (`responseType: 'blob'`) and try/catches the error-blob parse.
+- **Misc** — nullability from the schema, not the mockups; UI text is Traditional Chinese, code and comments English.
+
+## gstack
+
+Use **`/browse`** for **all** web browsing — never `mcp__claude-in-chrome__*`. The full skill set is
+listed each session; `/review` before landing, `/ship` to land.

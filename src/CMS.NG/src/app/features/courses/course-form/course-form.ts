@@ -22,6 +22,7 @@ import { JobCategoryLookup } from '@core/models/job-category-lookup.model';
 import { CourseService } from '@core/services/course.service';
 import { LookupService } from '@core/services/lookup.service';
 import { toIso, fromIso } from '@core/utils/date.util';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-course-form',
@@ -35,6 +36,7 @@ import { toIso, fromIso } from '@core/utils/date.util';
     MultiSelectModule,
     DatePickerModule,
     CheckboxModule,
+    RowAuditBadge,
   ],
   templateUrl: './course-form.html',
   styleUrl: './course-form.scss',

@@ -9,10 +9,11 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { Course } from '@core/models/course.model';
 import { CourseService } from '@core/services/course.service';
 import { toQrDataUrl } from '@core/utils/qr-code.util';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-course-detail',
-  imports: [ButtonModule, TagModule, DatePipe],
+  imports: [ButtonModule, TagModule, DatePipe, RowAuditBadge],
   templateUrl: './course-detail.html',
   styleUrl: './course-detail.scss',
 })

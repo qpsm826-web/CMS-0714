@@ -1,9 +1,13 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
+// Role management is an Admin-only area. Enforced server-side by role (non-Admin → 403); the
+// frontend menu gate is UX only. The role list non-Admin features need comes from LookupsController.
+[Authorize(Roles = "Admin")]
 [ApiController]
 [Route("api/approles")]
 [Produces("application/json")]

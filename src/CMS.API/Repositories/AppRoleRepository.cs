@@ -1,3 +1,5 @@
+using System.Data;
+using CMS.API.Auditing;
 using CMS.API.Data;
 using CMS.API.Models;
 using Dapper;
@@ -6,11 +8,15 @@ namespace CMS.API.Repositories;
 
 public class AppRoleRepository : IAppRoleRepository
 {
-    private readonly IDbConnectionFactory _connectionFactory;
+    private const string AuditTable = "AppRole";
 
-    public AppRoleRepository(IDbConnectionFactory connectionFactory)
+    private readonly IDbConnectionFactory _connectionFactory;
+    private readonly RowAuditWriter _auditWriter;
+
+    public AppRoleRepository(IDbConnectionFactory connectionFactory, RowAuditWriter auditWriter)
     {
         _connectionFactory = connectionFactory;
+        _auditWriter = auditWriter;
     }
 
     private const string SelectList = """
@@ -22,6 +28,17 @@ public class AppRoleRepository : IAppRoleRepository
                 (SELECT COUNT(1) FROM dbo.AppUserRole ur WHERE ur.RoleId = r.RoleId) AS UserCount
         FROM    dbo.AppRole r
         """;
+
+    // Root columns only (no derived UserCount / Users) — the shape compared for the audit, so
+    // replacing the n-n membership never shows up as a changed "column".
+    private const string SelectRow = """
+        SELECT  pkid AS Pkid, RoleId AS RoleId, RoleName AS RoleName,
+                PermissionLevel AS PermissionLevel, Description AS Description
+        FROM    dbo.AppRole
+        """;
+
+    private static Task<AppRole?> LoadRowOnAsync(IDbConnection conn, IDbTransaction? tx, string roleId) =>
+        conn.QuerySingleOrDefaultAsync<AppRole>($"{SelectRow} WHERE RoleId = @RoleId", new { RoleId = roleId }, tx);
 
     private const string SelectUsersOfRole = """
         SELECT  u.UserId   AS UserId,
@@ -119,6 +136,9 @@ public class AppRoleRepository : IAppRoleRepository
             tx);
 
         await ReplaceUsersAsync(conn, tx, request.RoleId, request.Users);
+
+        var created = (await LoadRowOnAsync(conn, tx, request.RoleId))!;
+        await _auditWriter.LogInsertAsync(AuditTable, created, conn, tx);
         tx.Commit();
 
         return (await GetByIdAsync(request.RoleId))!;
@@ -130,8 +150,16 @@ public class AppRoleRepository : IAppRoleRepository
         conn.Open();
         using var tx = conn.BeginTransaction();
 
+        // Load the pre-update row so the audit lists exactly the columns that change.
+        var before = await LoadRowOnAsync(conn, tx, request.RoleId);
+        if (before is null)
+        {
+            tx.Rollback();
+            return null;
+        }
+
         // RoleId is the PK and is immutable — only the payload columns are updated.
-        var affected = await conn.ExecuteAsync("""
+        await conn.ExecuteAsync("""
             UPDATE dbo.AppRole
             SET    RoleName        = @RoleName,
                    PermissionLevel = @PermissionLevel,
@@ -141,13 +169,10 @@ public class AppRoleRepository : IAppRoleRepository
             new { request.RoleId, request.RoleName, request.PermissionLevel, request.Description },
             tx);
 
-        if (affected == 0)
-        {
-            tx.Rollback();
-            return null;
-        }
-
         await ReplaceUsersAsync(conn, tx, request.RoleId, request.Users);
+
+        var after = (await LoadRowOnAsync(conn, tx, request.RoleId))!;
+        await _auditWriter.LogUpdateAsync(AuditTable, before, after, conn, tx);
         tx.Commit();
 
         return await GetByIdAsync(request.RoleId);
@@ -156,10 +181,21 @@ public class AppRoleRepository : IAppRoleRepository
     public async Task<bool> DeleteAsync(string roleId)
     {
         using var conn = _connectionFactory.CreateConnection();
-        var affected = await conn.ExecuteAsync(
-            "DELETE FROM dbo.AppRole WHERE RoleId = @RoleId",
-            new { RoleId = roleId });
-        return affected > 0;
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        // Load the row first so the audit can record its first string column.
+        var row = await LoadRowOnAsync(conn, tx, roleId);
+        if (row is null)
+        {
+            tx.Rollback();
+            return false;
+        }
+
+        await conn.ExecuteAsync("DELETE FROM dbo.AppRole WHERE RoleId = @RoleId", new { RoleId = roleId }, tx);
+        await _auditWriter.LogDeleteAsync(AuditTable, row, conn, tx);
+        tx.Commit();
+        return true;
     }
 
     /// <summary>n-n write pattern: delete-then-reinsert the AppUserRole rows for this role.</summary>

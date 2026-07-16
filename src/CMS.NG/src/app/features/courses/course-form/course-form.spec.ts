@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { RowAuditService } from '@core/services/row-audit.service';
 import { MessageService } from 'primeng/api';
 
 import { Course } from '@core/models/course.model';
@@ -131,6 +132,7 @@ describe('CourseForm', () => {
       imports: [CourseForm],
       providers: [
         provideNoopAnimations(),
+        { provide: RowAuditService, useValue: { getForRecord: () => of([]) } },
         { provide: CourseService, useValue: service },
         { provide: LookupService, useValue: lookupService },
         { provide: Router, useValue: router },

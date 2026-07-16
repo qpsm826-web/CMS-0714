@@ -33,6 +33,9 @@ public class AuthorizationEndpointTests : IClassFixture<SecuredApiFactory>
     private static string ValidToken(string secret = Secret) =>
         JwtTokenGenerator.Generate(secret, "helen", "Helen Chen", ["Admin"]);
 
+    private static string NonAdminToken() =>
+        JwtTokenGenerator.Generate(Secret, "bob", "Bob Lin", ["User"]);
+
     [Fact]
     public async Task ProtectedEndpoint_WithoutToken_Returns401()
     {
@@ -85,6 +88,31 @@ public class AuthorizationEndpointTests : IClassFixture<SecuredApiFactory>
         var response = await _client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminOnlyEndpoint_WithNonAdminToken_Returns403()
+    {
+        // AppUser management is [Authorize(Roles="Admin")]; an authenticated non-Admin is forbidden.
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/appusers");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", NonAdminToken());
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminOnlyEndpoint_WithAdminToken_Returns200()
+    {
+        _factory.AppUsers.Setup(r => r.GetAllAsync()).ReturnsAsync([]);
+
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/appusers");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ValidToken());
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

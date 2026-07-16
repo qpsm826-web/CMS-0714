@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError, Subject } from 'rxjs';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
+import { RowAuditService } from '@core/services/row-audit.service';
 
 import { Course } from '@core/models/course.model';
 import { CourseService } from '@core/services/course.service';
@@ -60,6 +61,7 @@ describe('CourseDetail', () => {
       imports: [CourseDetail],
       providers: [
         provideNoopAnimations(),
+        { provide: RowAuditService, useValue: { getForRecord: () => of([]) } },
         { provide: CourseService, useValue: service },
         { provide: Router, useValue: router },
         MessageService,

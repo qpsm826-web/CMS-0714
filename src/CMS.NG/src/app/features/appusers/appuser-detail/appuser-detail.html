@@ -2,6 +2,7 @@
   <h1 class="page-header__title">檢視使用者</h1>
 
   <div class="page-header__actions">
+    <app-row-audit-badge [tableName]="'AppUser'" [pkid]="user()?.pkid ?? null" />
     <p-button
       label="返回"
       icon="pi pi-arrow-left"

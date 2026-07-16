@@ -1,0 +1,51 @@
+<button
+  type="button"
+  class="row-audit-badge"
+  (click)="openHistory()"
+  data-testid="row-audit-badge"
+>
+  <i class="pi pi-history row-audit-badge__icon"></i>
+  <span class="row-audit-badge__label">異動紀錄 History</span>
+  @if (latest(); as last) {
+    <span class="row-audit-badge__latest" data-testid="row-audit-latest">
+      {{ last.actionType }} by {{ last.userName }} · {{ last.dateTime | date: 'yyyy-MM-dd HH:mm' }}
+    </span>
+  } @else if (loaded()) {
+    <span class="row-audit-badge__empty" data-testid="row-audit-empty">尚無異動紀錄 No history</span>
+  }
+</button>
+
+<p-dialog
+  header="異動紀錄 History"
+  [visible]="dialogVisible()"
+  (visibleChange)="dialogVisible.set($event)"
+  [modal]="true"
+  [dismissableMask]="true"
+  [style]="{ width: '42rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  @if (entries().length) {
+    <table class="row-audit-table" data-testid="row-audit-table">
+      <thead>
+        <tr>
+          <th>時間 DateTime</th>
+          <th>使用者 UserName</th>
+          <th>動作 Action</th>
+          <th>說明 Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (entry of entries(); track $index) {
+          <tr data-testid="row-audit-row">
+            <td>{{ entry.dateTime | date: 'yyyy-MM-dd HH:mm:ss' }}</td>
+            <td>{{ entry.userName }}</td>
+            <td>{{ entry.actionType }}</td>
+            <td class="row-audit-table__desc">{{ entry.actionDesc || '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p class="row-audit-empty" data-testid="row-audit-dialog-empty">尚無異動紀錄 No history yet</p>
+  }
+</p-dialog>

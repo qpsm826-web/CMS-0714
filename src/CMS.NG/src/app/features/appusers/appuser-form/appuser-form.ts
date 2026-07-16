@@ -14,6 +14,7 @@ import { AppRoleLookup } from '@core/models/app-role-lookup.model';
 import { AppUserService } from '@core/services/app-user.service';
 import { AuthService } from '@core/services/auth.service';
 import { LookupService } from '@core/services/lookup.service';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-appuser-form',
@@ -23,6 +24,7 @@ import { LookupService } from '@core/services/lookup.service';
     InputTextModule,
     CheckboxModule,
     MultiSelectModule,
+    RowAuditBadge,
   ],
   templateUrl: './appuser-form.html',
   styleUrl: './appuser-form.scss',
@@ -45,6 +47,9 @@ export class AppUserForm implements OnInit {
   protected readonly resettingPassword = signal(false);
   protected readonly roles = signal<AppRoleLookup[]>([]);
 
+  /** The record's surrogate pkid (loaded in edit mode) — keys its Row Audit history. */
+  protected readonly pkid = signal<number | null>(null);
+
   /** Reset-to-default is an Admin-only action; the button is hidden for everyone else. */
   protected readonly isAdmin = this.auth.isAdmin;
 
@@ -66,6 +71,7 @@ export class AppUserForm implements OnInit {
       next: ({ roles, user }) => {
         this.roles.set(roles);
         if (user) {
+          this.pkid.set(user.pkid);
           this.patch(user);
           // UserId is the PK — immutable once the row exists.
           this.form.controls.userId.disable();

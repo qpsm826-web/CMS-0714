@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { RowAuditService } from '@core/services/row-audit.service';
 import { MessageService } from 'primeng/api';
 
 import { PublishStatus } from '@core/models/publish-status.model';
@@ -48,6 +49,7 @@ describe('PublishStatusForm', () => {
       imports: [PublishStatusForm],
       providers: [
         provideNoopAnimations(),
+        { provide: RowAuditService, useValue: { getForRecord: () => of([]) } },
         { provide: PublishStatusService, useValue: service },
         { provide: Router, useValue: router },
         MessageService,

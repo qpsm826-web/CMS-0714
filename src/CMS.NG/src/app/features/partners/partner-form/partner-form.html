@@ -3,6 +3,7 @@
     <h1 class="page-header__title">{{ isEdit() ? '編輯合作廠商' : '新增合作廠商' }}</h1>
 
     <div class="page-header__actions">
+      <app-row-audit-badge [tableName]="'Partner'" [pkid]="pkid()" />
       <p-button
         type="button"
         label="取消"
