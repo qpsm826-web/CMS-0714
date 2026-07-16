@@ -41,6 +41,17 @@ public class AuthorizationEndpointTests : IClassFixture<SecuredApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    /// <summary>The PDF export must not become an anonymous leak of course data — the
+    /// global fallback policy covers it like every other endpoint. (This factory keeps
+    /// the real policy; AppRoleApiFactory nulls it, so a 401 test there would be a no-op.)</summary>
+    [Fact]
+    public async Task CoursePdfEndpoint_WithoutToken_Returns401()
+    {
+        var response = await _client.GetAsync("/api/courses/1/pdf");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Fact]
     public async Task ProtectedEndpoint_WithValidToken_Returns200()
     {

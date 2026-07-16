@@ -36,6 +36,11 @@ cd src\CMS.NG ; npm test
 
 `npm test` runs Karma + Jasmine (the Angular default). Keep it that way.
 
+PDF export needs no extra setup: the Noto Sans TC fonts are committed as embedded resources
+and the QuestPDF Community license is set in code (`Program.cs`). For layout iteration, use
+the skipped dev-harness fact in `CMS.API.Tests/Documents/CoursePdfDocumentTests.cs` — it
+renders a sample sheet to `%TEMP%` in seconds, no login required.
+
 The API base URL comes from `@env` (`src/environments/`), never a proxy:
 `environment.development.ts` → `http://localhost:5000/api`, `environment.ts` → `/api`.
 Path aliases (`tsconfig.json`): `@env`, `@app/*`, `@core/*`, `@features/*`.

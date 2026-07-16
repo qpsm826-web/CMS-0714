@@ -2,6 +2,7 @@ using CMS.API.Controllers;
 using CMS.API.Models;
 using CMS.API.Repositories;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace CMS.API.Tests.Controllers;
@@ -13,7 +14,7 @@ public class CoursesControllerTests
 
     public CoursesControllerTests()
     {
-        _controller = new CoursesController(_repository.Object);
+        _controller = new CoursesController(_repository.Object, NullLogger<CoursesController>.Instance);
     }
 
     private static Course AlphaCourse() => new()
@@ -59,6 +60,31 @@ public class CoursesControllerTests
         CourseGroup = null,
         PublishStatus = new PublishStatusLookup { Pkid = 2, Description = "草稿" },
     };
+
+    [Fact]
+    public async Task GetPdf_Existing_ReturnsPdfFileWithFilename()
+    {
+        _repository.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(AlphaCourse());
+
+        var result = await _controller.GetPdf(1);
+
+        var file = Assert.IsType<FileContentResult>(result);
+        Assert.Equal("application/pdf", file.ContentType);
+        Assert.True(file.FileContents.Length > 1024);
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(file.FileContents, 0, 5));
+        Assert.StartsWith("課程簡介-C001-", file.FileDownloadName);
+        Assert.EndsWith(".pdf", file.FileDownloadName);
+    }
+
+    [Fact]
+    public async Task GetPdf_Missing_Returns404()
+    {
+        _repository.Setup(r => r.GetByIdAsync(99)).ReturnsAsync((Course?)null);
+
+        var result = await _controller.GetPdf(99);
+
+        Assert.IsType<NotFoundResult>(result);
+    }
 
     private static CourseRequest AlphaRequest() => new()
     {

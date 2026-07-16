@@ -9,6 +9,15 @@
       [outlined]="true"
       (onClick)="back()"
     />
+    <p-button
+      label="匯出 PDF"
+      icon="pi pi-file-pdf"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="exporting()"
+      (onClick)="exportPdf()"
+      data-testid="export-pdf-button"
+    />
     <p-button label="編輯" icon="pi pi-pencil" (onClick)="edit()" data-testid="edit-button" />
   </div>
 </div>

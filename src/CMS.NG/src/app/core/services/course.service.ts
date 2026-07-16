@@ -35,4 +35,10 @@ export class CourseService {
   delete(pkid: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${pkid}`);
   }
+
+  /** Server-rendered course sheet (課程簡介) as a PDF blob. Downloading through
+   * HttpClient (not a plain anchor) so the interceptor attaches the JWT. */
+  exportPdf(pkid: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${pkid}/pdf`, { responseType: 'blob' });
+  }
 }

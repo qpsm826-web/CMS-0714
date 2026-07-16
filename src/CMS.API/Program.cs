@@ -12,6 +12,12 @@ var builder = WebApplication.CreateBuilder(args);
 SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 SqlMapper.AddTypeHandler(new TimeOnlyTypeHandler());
 
+// QuestPDF requires an explicit license before the first render. CoursePdfDocument's
+// static constructor also sets it (so tests that render without hosting Program work);
+// this line keeps the choice visible at startup. Community tier: <$1M revenue and not
+// government/public-sector or publicly traded — verify with finance before release.
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 const string LocalhostCors = "LocalhostCors";
 
 builder.Services.AddControllers();

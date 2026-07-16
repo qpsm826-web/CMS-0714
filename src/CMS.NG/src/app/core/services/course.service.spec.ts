@@ -173,4 +173,16 @@ describe('CourseService', () => {
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
   });
+
+  it('GETs the course sheet PDF as a blob', () => {
+    let received: Blob | undefined;
+    service.exportPdf(1).subscribe((blob) => (received = blob));
+
+    const req = httpMock.expectOne(`${baseUrl}/1/pdf`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['%PDF-fake'], { type: 'application/pdf' }));
+
+    expect(received).toBeInstanceOf(Blob);
+  });
 });

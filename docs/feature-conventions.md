@@ -183,3 +183,44 @@ the frontend toasts `error.error.detail`. This holds even when the DB schema its
 guard) — the app never relies on that cascade; it always checks dependent tables first. The row's
 **own** n-n junction rows are not dependents: delete them alongside it, in the same transaction
 (`CourseRepository.DeleteAsync`), and leave them out of the guard's count.
+
+## PDF document exports
+
+Worked example: the course sheet — `GET /api/courses/{id}/pdf` →
+`Documents/CoursePdfDocument.Render(course)` → `File(bytes, "application/pdf", fileName)`.
+
+**Backend.**
+- One **static, layout-only** builder class per document under `Documents/` (no I/O — the
+  controller fetches via the repository and passes the hydrated model). This keeps controllers
+  thin without introducing a service layer.
+- QuestPDF (pinned 2026.7.1 — yearly majors have changed API/licensing) needs
+  `QuestPDF.Settings.License` **before the first render**: set it in `Program.cs` (visible) and
+  in the builder's **static ctor** (unit tests render without hosting Program). Fonts are
+  `<EmbeddedResource>` OTFs registered once in the same static ctor — loose files under
+  `Sdk.Web` never reach publish output, and host-installed fonts are never a dependency
+  (environment-font *fallback* for rare glyphs stays enabled, deliberately).
+- Partner-facing documents render a **curated allowlist**, not the model: internal admin
+  columns (pkid, 顯示順序, 科目代碼, 上架狀態, schedule dates, 友善網址, 備註, 允許重聽) stay
+  out; empty optional sections collapse (never render 「—」); numbers/dates format explicitly
+  (`NT$ #,##0` invariant, `yyyy/MM/dd`), and 產生日期 uses the **Taipei timezone** so the host
+  TZ can't shift a partner artifact. Action carries `[Produces("application/pdf")]` so Swagger
+  tells the truth, plus one structured log line (the adoption instrument).
+- Tests (all DB-free): 200/404 via the mocked-repository factory, **401 via `SecuredApiFactory`
+  only** (the CRUD factory nulls the fallback policy — a 401 test there is a no-op), a
+  hostile-data render (all-null optionals, 10k text, unbreakable token, rare CJK, glyph check
+  forced on, `%PDF-` magic), and a PdfPig text-extraction test asserting excluded fields are
+  absent. Never snapshot PDF bytes (nondeterministic); note PdfPig extracts some digits/CJK
+  from subset fonts as placeholders — assert on letter-based markers. A `[Fact(Skip=…)]` dev
+  harness renders a sample to `%TEMP%` for ~10-second layout iteration.
+
+**Frontend.**
+- Download through `HttpClient` with `responseType: 'blob'` so the interceptor attaches the
+  JWT (a plain `<a href>` arrives unauthenticated). Blob + programmatic anchor **ignores
+  `Content-Disposition`**, so the client builds the filename (`課程簡介-{courseId}-{yyyyMMdd}.pdf`
+  — mirrored in the controller; keep in sync) and calls `URL.revokeObjectURL` after the click.
+- Error bodies arrive as a **Blob**; parse via `blob.text()` → `JSON.parse` inside try/catch
+  with a generic fallback — 404/500 bodies can be empty. Skip the toast on 401 (the
+  interceptor owns that redirect).
+- An `exporting` signal drives `[loading]` and kills double-click double renders. Exporting a
+  not-yet-published record shows a `ConfirmationService` dialog with **取消 default-focused**;
+  the published check fails toward showing the dialog when the status is unrecognized.

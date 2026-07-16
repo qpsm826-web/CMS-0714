@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using CMS.API.Documents;
 using CMS.API.Models;
 using CMS.API.Repositories;
 using Microsoft.AspNetCore.Mvc;
@@ -10,10 +12,12 @@ namespace CMS.API.Controllers;
 public class CoursesController : ControllerBase
 {
     private readonly ICourseRepository _repository;
+    private readonly ILogger<CoursesController> _logger;
 
-    public CoursesController(ICourseRepository repository)
+    public CoursesController(ICourseRepository repository, ILogger<CoursesController> logger)
     {
         _repository = repository;
+        _logger = logger;
     }
 
     /// <summary>All courses.</summary>
@@ -42,6 +46,35 @@ public class CoursesController : ControllerBase
     {
         var course = await _repository.GetByIdAsync(id);
         return course is null ? NotFound() : Ok(course);
+    }
+
+    /// <summary>Renders the partner-facing course sheet (課程簡介) as a PDF; 404 when the
+    /// course doesn't exist. The filename is also constructed client-side in
+    /// course-detail.ts — keep the two formats in sync.</summary>
+    [HttpGet("{id}/pdf")]
+    [Produces("application/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPdf(int id)
+    {
+        var course = await _repository.GetByIdAsync(id);
+        if (course is null)
+        {
+            return NotFound();
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        var bytes = CoursePdfDocument.Render(course);
+        stopwatch.Stop();
+
+        // Adoption instrument: this log line is how "hand-made sheets stopped" gets measured.
+        _logger.LogInformation(
+            "Course PDF exported: courseId={CourseId} pkid={Pkid} user={User} bytes={Bytes} durationMs={DurationMs}",
+            course.CourseId, course.Pkid, User?.Identity?.Name ?? "(unknown)", bytes.Length,
+            stopwatch.ElapsedMilliseconds);
+
+        var fileName = $"課程簡介-{course.CourseId}-{CoursePdfDocument.TaipeiToday():yyyyMMdd}.pdf";
+        return File(bytes, "application/pdf", fileName);
     }
 
     /// <summary>Create a course. Pkid is IDENTITY — any value in the body is ignored.</summary>

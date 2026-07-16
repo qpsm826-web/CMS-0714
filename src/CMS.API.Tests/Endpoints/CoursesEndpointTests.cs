@@ -117,6 +117,30 @@ public class CoursesEndpointTests : IClassFixture<AppRoleApiFactory>
     }
 
     [Fact]
+    public async Task GetCoursePdf_Existing_Returns200ApplicationPdfWithBody()
+    {
+        _factory.Courses.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(AlphaCourse());
+
+        var response = await _client.GetAsync("/api/courses/1/pdf");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType!.MediaType);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.True(bytes.Length > 1024);
+        Assert.Equal("%PDF-", System.Text.Encoding.ASCII.GetString(bytes, 0, 5));
+    }
+
+    [Fact]
+    public async Task GetCoursePdf_Missing_Returns404()
+    {
+        _factory.Courses.Setup(r => r.GetByIdAsync(99)).ReturnsAsync((Course?)null);
+
+        var response = await _client.GetAsync("/api/courses/99/pdf");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task PostCourses_Valid_Returns201WithLocationHeader_AndServerGeneratedPkid()
     {
         _factory.Courses
