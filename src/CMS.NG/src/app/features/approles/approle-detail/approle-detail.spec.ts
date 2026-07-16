@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { RowAuditService } from '@core/services/row-audit.service';
 import { MessageService } from 'primeng/api';
 
 import { AppRole } from '@core/models/app-role.model';
@@ -41,6 +42,7 @@ describe('AppRoleDetail', () => {
       imports: [AppRoleDetail],
       providers: [
         provideNoopAnimations(),
+        { provide: RowAuditService, useValue: { getForRecord: () => of([]) } },
         { provide: AppRoleService, useValue: service },
         { provide: Router, useValue: router },
         MessageService,

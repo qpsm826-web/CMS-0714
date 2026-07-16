@@ -1,9 +1,12 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using CMS.API.Repositories;
-using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 
@@ -28,6 +31,7 @@ public class AppRoleApiFactory : WebApplicationFactory<Program>
     public Mock<ICourseRepository> Courses { get; } = new();
     public Mock<IFeaturedPromoItemRepository> FeaturedPromoItems { get; } = new();
     public Mock<ILookupRepository> Lookups { get; } = new();
+    public Mock<IRowAuditRepository> RowAudits { get; } = new();
 
     protected override IHost CreateHost(IHostBuilder builder)
     {
@@ -42,6 +46,7 @@ public class AppRoleApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<ICourseRepository>();
             services.RemoveAll<IFeaturedPromoItemRepository>();
             services.RemoveAll<ILookupRepository>();
+            services.RemoveAll<IRowAuditRepository>();
             services.AddScoped(_ => Auth.Object);
             services.AddScoped(_ => AppRoles.Object);
             services.AddScoped(_ => AppUsers.Object);
@@ -51,11 +56,54 @@ public class AppRoleApiFactory : WebApplicationFactory<Program>
             services.AddScoped(_ => Courses.Object);
             services.AddScoped(_ => FeaturedPromoItems.Object);
             services.AddScoped(_ => Lookups.Object);
+            services.AddScoped(_ => RowAudits.Object);
 
-            // Drop the global authenticated-user requirement for CRUD endpoint tests.
-            services.PostConfigure<AuthorizationOptions>(options => options.FallbackPolicy = null);
+            // Authenticate every request as an Admin so CRUD endpoint tests exercise the REAL
+            // authorization pipeline — the global fallback policy AND any [Authorize(Roles="Admin")]
+            // gate on the admin controllers — without minting a JWT per request. (Auth rejection
+            // paths, e.g. 401 for anonymous, are covered separately via SecuredApiFactory.)
+            services.AddAuthentication(TestAdminAuthHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, TestAdminAuthHandler>(
+                    TestAdminAuthHandler.SchemeName, null);
+            services.PostConfigure<AuthenticationOptions>(options =>
+            {
+                options.DefaultAuthenticateScheme = TestAdminAuthHandler.SchemeName;
+                options.DefaultChallengeScheme = TestAdminAuthHandler.SchemeName;
+            });
         });
 
         return base.CreateHost(builder);
+    }
+}
+
+/// <summary>
+/// Test authentication handler that authenticates every request as a fixed Admin user, so endpoint
+/// tests run through the real authorization pipeline (fallback policy + role gates) as an authorized
+/// caller. Used only by <see cref="AppRoleApiFactory"/>.
+/// </summary>
+internal sealed class TestAdminAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+{
+    public const string SchemeName = "TestAdmin";
+
+    public TestAdminAuthHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : base(options, logger, encoder)
+    {
+    }
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.Name, "test-admin"),
+            new Claim("userName", "test-admin"),
+            new Claim("userId", "test-admin"),
+            new Claim(ClaimTypes.Role, "Admin"),
+        };
+        var identity = new ClaimsIdentity(claims, SchemeName);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
+        return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 }

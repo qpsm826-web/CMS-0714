@@ -1,3 +1,5 @@
+using System.Data;
+using CMS.API.Auditing;
 using CMS.API.Data;
 using CMS.API.Models;
 using Dapper;
@@ -6,11 +8,15 @@ namespace CMS.API.Repositories;
 
 public class PublishStatusRepository : IPublishStatusRepository
 {
-    private readonly IDbConnectionFactory _connectionFactory;
+    private const string AuditTable = "PublishStatus";
 
-    public PublishStatusRepository(IDbConnectionFactory connectionFactory)
+    private readonly IDbConnectionFactory _connectionFactory;
+    private readonly RowAuditWriter _auditWriter;
+
+    public PublishStatusRepository(IDbConnectionFactory connectionFactory, RowAuditWriter auditWriter)
     {
         _connectionFactory = connectionFactory;
+        _auditWriter = auditWriter;
     }
 
     private const string SelectList = """
@@ -68,10 +74,13 @@ public class PublishStatusRepository : IPublishStatusRepository
     public async Task<PublishStatus?> GetByIdAsync(byte pkid)
     {
         using var conn = _connectionFactory.CreateConnection();
-        return await conn.QuerySingleOrDefaultAsync<PublishStatus>(
-            $"{SelectList} WHERE pkid = @Pkid",
-            new { Pkid = pkid });
+        return await LoadOnAsync(conn, null, pkid);
     }
+
+    /// <summary>Load a single row on the caller's connection/transaction (used for audit before/after).</summary>
+    private static Task<PublishStatus?> LoadOnAsync(IDbConnection conn, IDbTransaction? tx, byte pkid) =>
+        conn.QuerySingleOrDefaultAsync<PublishStatus>(
+            $"{SelectList} WHERE pkid = @Pkid", new { Pkid = pkid }, tx);
 
     public async Task<bool> ExistsAsync(byte pkid)
     {
@@ -85,22 +94,38 @@ public class PublishStatusRepository : IPublishStatusRepository
     public async Task<PublishStatus> CreateAsync(PublishStatusRequest request)
     {
         using var conn = _connectionFactory.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
 
         await conn.ExecuteAsync("""
             INSERT INTO dbo.PublishStatus (pkid, Description, IsDraft, IsPublished, IsDiscontinued)
             VALUES (@Pkid, @Description, @IsDraft, @IsPublished, @IsDiscontinued)
             """,
-            new { request.Pkid, request.Description, request.IsDraft, request.IsPublished, request.IsDiscontinued });
+            new { request.Pkid, request.Description, request.IsDraft, request.IsPublished, request.IsDiscontinued },
+            tx);
 
-        return (await GetByIdAsync(request.Pkid))!;
+        var created = (await LoadOnAsync(conn, tx, request.Pkid))!;
+        await _auditWriter.LogInsertAsync(AuditTable, created, conn, tx);
+        tx.Commit();
+        return created;
     }
 
     public async Task<PublishStatus?> UpdateAsync(PublishStatusRequest request)
     {
         using var conn = _connectionFactory.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        // Load the pre-update row so the audit lists exactly the columns that change.
+        var before = await LoadOnAsync(conn, tx, request.Pkid);
+        if (before is null)
+        {
+            tx.Rollback();
+            return null;
+        }
 
         // pkid is the PK and is immutable — only the payload columns are updated.
-        var affected = await conn.ExecuteAsync("""
+        await conn.ExecuteAsync("""
             UPDATE dbo.PublishStatus
             SET    Description    = @Description,
                    IsDraft        = @IsDraft,
@@ -108,18 +133,33 @@ public class PublishStatusRepository : IPublishStatusRepository
                    IsDiscontinued = @IsDiscontinued
             WHERE  pkid = @Pkid
             """,
-            new { request.Pkid, request.Description, request.IsDraft, request.IsPublished, request.IsDiscontinued });
+            new { request.Pkid, request.Description, request.IsDraft, request.IsPublished, request.IsDiscontinued },
+            tx);
 
-        return affected == 0 ? null : await GetByIdAsync(request.Pkid);
+        var after = (await LoadOnAsync(conn, tx, request.Pkid))!;
+        await _auditWriter.LogUpdateAsync(AuditTable, before, after, conn, tx);
+        tx.Commit();
+        return after;
     }
 
     public async Task<bool> DeleteAsync(byte pkid)
     {
         using var conn = _connectionFactory.CreateConnection();
-        var affected = await conn.ExecuteAsync(
-            "DELETE FROM dbo.PublishStatus WHERE pkid = @Pkid",
-            new { Pkid = pkid });
-        return affected > 0;
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        // Load the row first so the audit can record its first string column.
+        var row = await LoadOnAsync(conn, tx, pkid);
+        if (row is null)
+        {
+            tx.Rollback();
+            return false;
+        }
+
+        await conn.ExecuteAsync("DELETE FROM dbo.PublishStatus WHERE pkid = @Pkid", new { Pkid = pkid }, tx);
+        await _auditWriter.LogDeleteAsync(AuditTable, row, conn, tx);
+        tx.Commit();
+        return true;
     }
 
     /// <summary>Course and Promotion2 both carry a real FK constraint against PublishStatus.pkid.</summary>

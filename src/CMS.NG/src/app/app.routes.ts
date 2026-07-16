@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from '@core/guards/auth.guard';
+import { adminGuard } from '@core/guards/admin.guard';
 
 /** Public login route, then every app route behind the auth guard. */
 export const routes: Routes = [
@@ -24,14 +25,18 @@ function appRoutes(): Routes {
       loadComponent: () => import('@features/profile/profile').then((m) => m.Profile),
       title: '個人資料 My Profile',
     },
+    // 系統管理 Admin areas — Admin role required. adminGuard bounces a non-Admin (reaching these by
+    // direct URL) to /courses; the API also enforces [Authorize(Roles="Admin")] as the real boundary.
     {
       path: 'approles',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/approles/approle-list/approle-list').then((m) => m.AppRoleList),
       title: '角色 AppRole',
     },
     {
       path: 'approles/new',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/approles/approle-form/approle-form').then((m) => m.AppRoleForm),
       title: '新增角色',
@@ -39,24 +44,28 @@ function appRoutes(): Routes {
     {
       // Must stay below 'approles/new' — roleId is a free-form string PK.
       path: 'approles/:id',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/approles/approle-detail/approle-detail').then((m) => m.AppRoleDetail),
       title: '檢視角色',
     },
     {
       path: 'approles/:id/edit',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/approles/approle-form/approle-form').then((m) => m.AppRoleForm),
       title: '編輯角色',
     },
     {
       path: 'appusers',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/appusers/appuser-list/appuser-list').then((m) => m.AppUserList),
       title: '使用者 AppUser',
     },
     {
       path: 'appusers/new',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/appusers/appuser-form/appuser-form').then((m) => m.AppUserForm),
       title: '新增使用者',
@@ -64,18 +73,21 @@ function appRoutes(): Routes {
     {
       // Must stay below 'appusers/new' — userId is a free-form string PK.
       path: 'appusers/:id',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/appusers/appuser-detail/appuser-detail').then((m) => m.AppUserDetail),
       title: '檢視使用者',
     },
     {
       path: 'appusers/:id/edit',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/appusers/appuser-form/appuser-form').then((m) => m.AppUserForm),
       title: '編輯使用者',
     },
     {
       path: 'publish-statuses',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/publish-statuses/publish-status-list/publish-status-list').then(
           (m) => m.PublishStatusList,
@@ -84,6 +96,7 @@ function appRoutes(): Routes {
     },
     {
       path: 'publish-statuses/new',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/publish-statuses/publish-status-form/publish-status-form').then(
           (m) => m.PublishStatusForm,
@@ -93,6 +106,7 @@ function appRoutes(): Routes {
     {
       // Must stay below 'publish-statuses/new' or /publish-statuses/new binds id = 'new'.
       path: 'publish-statuses/:id',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/publish-statuses/publish-status-detail/publish-status-detail').then(
           (m) => m.PublishStatusDetail,
@@ -101,6 +115,7 @@ function appRoutes(): Routes {
     },
     {
       path: 'publish-statuses/:id/edit',
+      canActivate: [adminGuard],
       loadComponent: () =>
         import('@features/publish-statuses/publish-status-form/publish-status-form').then(
           (m) => m.PublishStatusForm,

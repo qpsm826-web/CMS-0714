@@ -5,10 +5,11 @@ import { MessageService } from 'primeng/api';
 
 import { Partner } from '@core/models/partner.model';
 import { PartnerService } from '@core/services/partner.service';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-partner-detail',
-  imports: [ButtonModule],
+  imports: [ButtonModule, RowAuditBadge],
   templateUrl: './partner-detail.html',
   styleUrl: './partner-detail.scss',
 })

@@ -52,3 +52,25 @@ Depends on.
   status → confirm dialog shows). Eng review G8, 2026-07-16.
 - **Effort:** S (human) → S (CC). **Priority:** P3.
 - **Depends on:** requester confirms the production PublishStatus values.
+
+## Security (deferred from /cso audit 2026-07-16)
+
+Source reports: `.gstack/security-reports/2026-07-16-144043.json`, `.gstack/security-reports/2026-07-16-144705.json`
+
+- [ ] **[security][MEDIUM] Unsalted single-round SHA-256 password hashing** — `src/CMS.API/Security/PasswordHasher.cs:14`.
+  Migrate to PBKDF2 (`Rfc2898DeriveBytes`) or bcrypt. `AppUser.PasswordHash` is `nvarchar(800)` — room for an
+  encoded KDF string, no schema change. Upgrade lazily on next login/change-password (verify old SHA-256, re-store
+  as PBKDF2). Coordinate the format change with any other app that authenticates the same `AppUser` rows.
+  Risk: any leak of `dbo.AppUser` (backup/dump/insider/SQLi) exposes trivially crackable hashes.
+
+- [ ] **[security][advisory] Validate JWT signing-key strength** — confirm `SysConfig.appConfig.symmetricSecurityKey`
+  is >=32 random bytes. A short/guessable key lets a token holder brute-force HS256 offline and forge an Admin token.
+
+- [ ] **[security][advisory] Rate-limit `POST /api/auth/login`** — no per-endpoint throttling today; compounds the
+  fast-hashing risk for online password guessing.
+
+- [ ] **[security][advisory] Confirm the flat editor trust model** — content controllers (Courses / CourseGroups /
+  Partners / FeaturedPromoItems) require authentication but no specific role, so every issued token can edit all
+  content. Intended per CLAUDE.md; confirm it matches intent since there is no lower-privilege editor tier.
+
+- [ ] **[chore] Add `.gstack/` to `.gitignore`** — keeps local security reports out of version control.

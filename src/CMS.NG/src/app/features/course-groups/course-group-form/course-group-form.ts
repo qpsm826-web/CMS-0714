@@ -8,10 +8,11 @@ import { MessageService } from 'primeng/api';
 
 import { CourseGroup, CourseGroupRequest } from '@core/models/course-group.model';
 import { CourseGroupService } from '@core/services/course-group.service';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-course-group-form',
-  imports: [ReactiveFormsModule, ButtonModule, InputTextModule],
+  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, RowAuditBadge],
   templateUrl: './course-group-form.html',
   styleUrl: './course-group-form.scss',
 })

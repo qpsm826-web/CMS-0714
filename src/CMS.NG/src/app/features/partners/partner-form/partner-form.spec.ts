@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { RowAuditService } from '@core/services/row-audit.service';
 import { MessageService } from 'primeng/api';
 
 import { Partner } from '@core/models/partner.model';
@@ -50,6 +51,7 @@ describe('PartnerForm', () => {
       imports: [PartnerForm],
       providers: [
         provideNoopAnimations(),
+        { provide: RowAuditService, useValue: { getForRecord: () => of([]) } },
         { provide: PartnerService, useValue: service },
         { provide: Router, useValue: router },
         MessageService,

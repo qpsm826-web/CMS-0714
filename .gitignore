@@ -23,3 +23,6 @@ desktop.ini
 # ---------- Test / coverage output ----------
 coverage/
 TestResults/
+
+.claude/worktrees/
+.gstack/

@@ -1,9 +1,14 @@
 using CMS.API.Models;
 using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
+// Publish-status management is an Admin-only area. Enforced server-side by role (non-Admin → 403);
+// the frontend menu gate is UX only. The publish-status options non-Admin course editing needs
+// come from LookupsController (/api/lookups/publish-statuses), not this CRUD controller.
+[Authorize(Roles = "Admin")]
 [ApiController]
 [Route("api/publishstatuses")]
 [Produces("application/json")]

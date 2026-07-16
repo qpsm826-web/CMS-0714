@@ -132,19 +132,28 @@ export class FeaturedPromoItemForm implements OnInit {
       return;
     }
 
+    // Block re-entry: a second click while a save (or its PromoCode lookup) is in flight would
+    // resolve and create a second row for the same slot.
+    if (this.saving()) {
+      return;
+    }
+
     const code = this.form.controls.promoCode.value.trim();
     if (this.resolvedPromotionPkid() != null && this.resolvedForCode === code) {
       this.persist(this.resolvedPromotionPkid()!);
       return;
     }
 
-    // The typed code hasn't been resolved yet — resolve it, then save on success.
+    // The typed code hasn't been resolved yet — resolve it, then save on success. Set the guard
+    // now so the button is disabled during the async lookup, not only once persist() runs.
+    this.saving.set(true);
     this.lookupService.getPromotionByCode(code).subscribe({
       next: (promotion) => {
         this.applyResolved(promotion);
         this.persist(promotion.pkid);
       },
       error: () => {
+        this.saving.set(false);
         this.resolvedPromotionPkid.set(null);
         this.resolvedForCode = code;
         this.messageService.add({

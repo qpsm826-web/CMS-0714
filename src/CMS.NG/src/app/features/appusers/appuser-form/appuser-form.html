@@ -3,6 +3,7 @@
     <h1 class="page-header__title">{{ isEdit() ? '編輯使用者' : '新增使用者' }}</h1>
 
     <div class="page-header__actions">
+      <app-row-audit-badge [tableName]="'AppUser'" [pkid]="pkid()" />
       <p-button
         type="button"
         label="取消"

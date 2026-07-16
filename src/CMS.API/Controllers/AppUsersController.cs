@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
 
+// User management is an Admin-only area (mirrors the 系統管理 Admin menu). Enforced server-side by
+// role — a non-Admin token gets 403 — because the frontend menu gate is UX only. Lookups that
+// non-Admin features need (e.g. the AppUser multiselect) come from LookupsController, not here.
+[Authorize(Roles = "Admin")]
 [ApiController]
 [Route("api/appusers")]
 [Produces("application/json")]

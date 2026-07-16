@@ -3,6 +3,7 @@
     <h1 class="page-header__title">{{ isEdit() ? '編輯課程' : '新增課程' }}</h1>
 
     <div class="page-header__actions">
+      <app-row-audit-badge [tableName]="'Course'" [pkid]="pkid()" />
       <p-button
         type="button"
         label="取消"

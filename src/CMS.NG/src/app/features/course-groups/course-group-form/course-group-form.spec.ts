@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { RowAuditService } from '@core/services/row-audit.service';
 import { MessageService } from 'primeng/api';
 
 import { CourseGroup } from '@core/models/course-group.model';
@@ -45,6 +46,7 @@ describe('CourseGroupForm', () => {
       imports: [CourseGroupForm],
       providers: [
         provideNoopAnimations(),
+        { provide: RowAuditService, useValue: { getForRecord: () => of([]) } },
         { provide: CourseGroupService, useValue: service },
         { provide: Router, useValue: router },
         MessageService,

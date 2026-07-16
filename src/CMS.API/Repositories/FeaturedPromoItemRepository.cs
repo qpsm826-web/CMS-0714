@@ -1,4 +1,5 @@
 using System.Data;
+using CMS.API.Auditing;
 using CMS.API.Data;
 using CMS.API.Models;
 using Dapper;
@@ -7,11 +8,15 @@ namespace CMS.API.Repositories;
 
 public class FeaturedPromoItemRepository : IFeaturedPromoItemRepository
 {
-    private readonly IDbConnectionFactory _connectionFactory;
+    private const string AuditTable = "FeaturedPromoItem";
 
-    public FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory)
+    private readonly IDbConnectionFactory _connectionFactory;
+    private readonly RowAuditWriter _auditWriter;
+
+    public FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory, RowAuditWriter auditWriter)
     {
         _connectionFactory = connectionFactory;
+        _auditWriter = auditWriter;
     }
 
     // Promotion_pkid is NOT NULL, so the join is inner and PromoCode is always present — a flat
@@ -27,6 +32,19 @@ public class FeaturedPromoItemRepository : IFeaturedPromoItemRepository
                 p.PromoCode           AS PromoCode
         FROM    dbo.FeaturedPromoItem f
         JOIN    dbo.Promotion2 p ON p.pkid = f.Promotion_pkid
+        """;
+
+    // Root columns only (no joined PromoCode) for the audit before/after load, so the change diff
+    // never mistakes the joined display value for a FeaturedPromoItem column.
+    private const string SelectRow = """
+        SELECT  pkid                AS Pkid,
+                ScheduleOn          AS ScheduleOn,
+                TrainingCenter_pkid AS TrainingCenterPkid,
+                Slot                AS Slot,
+                Promotion_pkid      AS PromotionPkid,
+                Topic               AS Topic,
+                Description         AS Description
+        FROM    dbo.FeaturedPromoItem
         """;
 
     private const string OrderBy = " ORDER BY f.ScheduleOn ASC, f.Slot ASC";
@@ -71,14 +89,24 @@ public class FeaturedPromoItemRepository : IFeaturedPromoItemRepository
     public async Task<FeaturedPromoItem?> GetByIdAsync(int pkid)
     {
         using var conn = _connectionFactory.CreateConnection();
-        var items = await conn.QueryAsync<FeaturedPromoItem>(
-            $"{SelectList} WHERE f.pkid = @Pkid", new { Pkid = pkid });
-        return items.SingleOrDefault();
+        return await LoadOnAsync(conn, null, pkid);
     }
+
+    /// <summary>Load a single row (with joined PromoCode) on the caller's connection/transaction.</summary>
+    private static Task<FeaturedPromoItem?> LoadOnAsync(IDbConnection conn, IDbTransaction? tx, int pkid) =>
+        conn.QuerySingleOrDefaultAsync<FeaturedPromoItem>(
+            $"{SelectList} WHERE f.pkid = @Pkid", new { Pkid = pkid }, tx);
+
+    /// <summary>Load a single row's own columns (no join) for the audit before/after snapshot.</summary>
+    private static Task<FeaturedPromoItem?> LoadRowOnAsync(IDbConnection conn, IDbTransaction? tx, int pkid) =>
+        conn.QuerySingleOrDefaultAsync<FeaturedPromoItem>(
+            $"{SelectRow} WHERE pkid = @Pkid", new { Pkid = pkid }, tx);
 
     public async Task<FeaturedPromoItem> CreateAsync(FeaturedPromoItemRequest request)
     {
         using var conn = _connectionFactory.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
 
         // pkid is IDENTITY — inserted without the column, read back via SCOPE_IDENTITY().
         var newPkid = await conn.ExecuteScalarAsync<int>("""
@@ -88,17 +116,32 @@ public class FeaturedPromoItemRepository : IFeaturedPromoItemRepository
                 (@ScheduleOn, @TrainingCenterPkid, @Slot, @PromotionPkid, @Topic, @Description);
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """,
-            RequestParameters(request));
+            RequestParameters(request),
+            tx);
 
+        var created = (await LoadRowOnAsync(conn, tx, newPkid))!;
+        await _auditWriter.LogInsertAsync(AuditTable, created, conn, tx);
+        tx.Commit();
+
+        // Reload with the joined PromoCode for the API response.
         return (await GetByIdAsync(newPkid))!;
     }
 
     public async Task<FeaturedPromoItem?> UpdateAsync(FeaturedPromoItemRequest request)
     {
         using var conn = _connectionFactory.CreateConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        var before = await LoadRowOnAsync(conn, tx, request.Pkid);
+        if (before is null)
+        {
+            tx.Rollback();
+            return null;
+        }
 
         // pkid is IDENTITY and immutable — the pkid comes from the body, only the payload updates.
-        var affected = await conn.ExecuteAsync("""
+        await conn.ExecuteAsync("""
             UPDATE dbo.FeaturedPromoItem
             SET    ScheduleOn          = @ScheduleOn,
                    TrainingCenter_pkid = @TrainingCenterPkid,
@@ -108,18 +151,35 @@ public class FeaturedPromoItemRepository : IFeaturedPromoItemRepository
                    Description         = @Description
             WHERE  pkid = @Pkid
             """,
-            RequestParameters(request));
+            RequestParameters(request),
+            tx);
 
-        return affected == 0 ? null : await GetByIdAsync(request.Pkid);
+        var after = (await LoadRowOnAsync(conn, tx, request.Pkid))!;
+        await _auditWriter.LogUpdateAsync(AuditTable, before, after, conn, tx);
+        tx.Commit();
+
+        // Reload with the joined PromoCode for the API response.
+        return await GetByIdAsync(request.Pkid);
     }
 
     public async Task<bool> DeleteAsync(int pkid)
     {
         // Nothing references FeaturedPromoItem, so there are no dependents to orphan.
         using var conn = _connectionFactory.CreateConnection();
-        var affected = await conn.ExecuteAsync(
-            "DELETE FROM dbo.FeaturedPromoItem WHERE pkid = @Pkid", new { Pkid = pkid });
-        return affected > 0;
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+
+        var row = await LoadRowOnAsync(conn, tx, pkid);
+        if (row is null)
+        {
+            tx.Rollback();
+            return false;
+        }
+
+        await conn.ExecuteAsync("DELETE FROM dbo.FeaturedPromoItem WHERE pkid = @Pkid", new { Pkid = pkid }, tx);
+        await _auditWriter.LogDeleteAsync(AuditTable, row, conn, tx);
+        tx.Commit();
+        return true;
     }
 
     public async Task<bool> SlotTakenAsync(DateOnly scheduleOn, short trainingCenterPkid, byte slot, int excludePkid)

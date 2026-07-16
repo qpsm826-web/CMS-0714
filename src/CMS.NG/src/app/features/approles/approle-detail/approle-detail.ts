@@ -6,10 +6,11 @@ import { MessageService } from 'primeng/api';
 
 import { AppRole } from '@core/models/app-role.model';
 import { AppRoleService } from '@core/services/app-role.service';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-approle-detail',
-  imports: [ButtonModule, ChipModule],
+  imports: [ButtonModule, ChipModule, RowAuditBadge],
   templateUrl: './approle-detail.html',
   styleUrl: './approle-detail.scss',
 })

@@ -10,10 +10,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AppUser } from '@core/models/app-user.model';
 import { AppUserService } from '@core/services/app-user.service';
 import { AuthService } from '@core/services/auth.service';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-appuser-detail',
-  imports: [DatePipe, ButtonModule, ChipModule, TagModule],
+  imports: [DatePipe, ButtonModule, ChipModule, TagModule, RowAuditBadge],
   templateUrl: './appuser-detail.html',
   styleUrl: './appuser-detail.scss',
 })

@@ -10,10 +10,18 @@ import { MessageService } from 'primeng/api';
 
 import { PublishStatus, PublishStatusRequest } from '@core/models/publish-status.model';
 import { PublishStatusService } from '@core/services/publish-status.service';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-publish-status-form',
-  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, InputNumberModule, CheckboxModule],
+  imports: [
+    ReactiveFormsModule,
+    ButtonModule,
+    InputTextModule,
+    InputNumberModule,
+    CheckboxModule,
+    RowAuditBadge,
+  ],
   templateUrl: './publish-status-form.html',
   styleUrl: './publish-status-form.scss',
 })
@@ -29,6 +37,9 @@ export class PublishStatusForm implements OnInit {
   protected readonly isEdit = computed(() => !!this.id());
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
+
+  /** The record's pkid (loaded in edit mode) — keys its Row Audit history. */
+  protected readonly pkid = signal<number | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
     pkid: [0, [Validators.required, Validators.min(0), Validators.max(255)]],
@@ -47,6 +58,7 @@ export class PublishStatusForm implements OnInit {
     this.loading.set(true);
     this.service.getById(Number(id)).subscribe({
       next: (status) => {
+        this.pkid.set(status.pkid);
         this.patch(status);
         // Pkid is the PK — immutable once the row exists.
         this.form.controls.pkid.disable();

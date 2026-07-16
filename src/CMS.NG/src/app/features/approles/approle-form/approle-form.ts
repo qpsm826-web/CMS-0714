@@ -13,6 +13,7 @@ import { AppRole, AppRoleRequest } from '@core/models/app-role.model';
 import { AppUserLookup } from '@core/models/app-user-lookup.model';
 import { AppRoleService } from '@core/services/app-role.service';
 import { LookupService } from '@core/services/lookup.service';
+import { RowAuditBadge } from '@app/shared/components/row-audit-badge/row-audit-badge';
 
 @Component({
   selector: 'app-approle-form',
@@ -22,6 +23,7 @@ import { LookupService } from '@core/services/lookup.service';
     InputTextModule,
     InputNumberModule,
     MultiSelectModule,
+    RowAuditBadge,
   ],
   templateUrl: './approle-form.html',
   styleUrl: './approle-form.scss',
@@ -40,6 +42,9 @@ export class AppRoleForm implements OnInit {
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly users = signal<AppUserLookup[]>([]);
+
+  /** The record's surrogate pkid (loaded in edit mode) — keys its Row Audit history. */
+  protected readonly pkid = signal<number | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
     roleId: ['', [Validators.required, Validators.maxLength(200)]],
@@ -60,6 +65,7 @@ export class AppRoleForm implements OnInit {
       next: ({ users, role }) => {
         this.users.set(users);
         if (role) {
+          this.pkid.set(role.pkid);
           this.patch(role);
           // RoleId is the PK — immutable once the row exists.
           this.form.controls.roleId.disable();
